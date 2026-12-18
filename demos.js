@@ -692,6 +692,129 @@ ${mine ? '{ "id": 1042, "customer": "Ana",  "total": 180.00 }' : check ? '{ "err
     ]
   });
 
+  // ---- working with agents ------------------------------------------------
+  D.specLoop = el => flow(el, {
+    w: 760, h: 230, label: 'The loop between an engineer and a coding agent for one slice of work',
+    frames: [{ x: 8, y: 8, w: 744, h: 92, label: 'you' }, { x: 8, y: 128, w: 744, h: 92, label: 'agent' }],
+    nodes: [
+      { id: 'spec', x: 20, y: 36, w: 150, label: 'Write the slice', sub: 'criteria, non-goals' }, { id: 'ok', x: 230, y: 36, w: 120, label: 'Edit the plan', sub: 'approve' },
+      { id: 'rev', x: 470, y: 36, w: 120, label: 'Review the diff', sub: 'by risk' }, { id: 'ship', x: 630, y: 36, w: 100, label: 'Merge', sub: 'new session' },
+      { id: 'plan', x: 130, y: 156, w: 120, label: 'Plan', sub: 'files, tests' }, { id: 'test', x: 310, y: 156, w: 120, label: 'Write tests', sub: 'they fail first' },
+      { id: 'code', x: 470, y: 156, w: 120, label: 'Implement', sub: 'run the check' }
+    ],
+    edges: [
+      { id: 's-p', from: 'spec', to: 'plan' }, { id: 'p-o', from: 'plan', to: 'ok' }, { id: 'o-t', from: 'ok', to: 'test' }, { id: 't-c', from: 'test', to: 'code' },
+      { id: 'c-r', from: 'code', to: 'rev' }, { id: 'r-s', from: 'rev', to: 'ship' }
+    ],
+    steps: [
+      { title: '1. You define the slice', text: 'One thin piece a user could see, written as acceptance criteria and a list of what is out of scope. Vague input here is the main cause of a wrong result later.', nodes: ['spec'] },
+      { title: '2. The agent proposes a plan', text: 'It reads the code and lists the files it will touch, the tests it will add and anything unclear in your slice. Nothing has changed yet.', nodes: ['plan'], edges: ['s-p'] },
+      { title: '3. You edit the plan', text: 'This is the cheapest place to steer. Remove the extra abstraction, point it at the existing helper, answer its questions. Then approve.', nodes: ['ok'], edges: ['p-o'] },
+      { title: '4. Tests first', text: 'The agent writes tests from your criteria and shows them failing. You skim them: do they describe what you asked for? They are now the definition of done.', nodes: ['test'], edges: ['o-t'] },
+      { title: '5. Implement against the check', text: 'It writes code and runs the check command until everything passes, committing as it goes. It can do this alone because it can tell pass from fail.', nodes: ['code'], edges: ['t-c'] },
+      { title: '6. You review the diff', text: 'Read the changes, not the summary. Spend your attention by risk: line by line on auth, money and data; lighter on the rest. Ask what it did not verify.', nodes: ['rev'], edges: ['c-r'] },
+      { title: '7. Merge and start fresh', text: 'CI runs the same checks again. Merge, then open a new session for the next slice so the old context does not leak into it.', nodes: ['ship'], edges: ['r-s'] }
+    ]
+  });
+
+  D.parallel = el => flow(el, {
+    w: 760, h: 260, label: 'Three agents working in parallel in isolated worktrees, merged through one CI',
+    nodes: [
+      { id: 'you', x: 10, y: 105, w: 110, label: 'You', sub: '3 written tasks' },
+      { id: 'a', x: 190, y: 20, w: 150, label: 'Agent A · worktree', sub: 'billing module' }, { id: 'b', x: 190, y: 105, w: 150, label: 'Agent B · worktree', sub: 'search module' }, { id: 'c', x: 190, y: 190, w: 150, label: 'Agent C · worktree', sub: 'docs + tests' },
+      { id: 'ci', x: 430, y: 105, w: 120, label: 'CI', sub: 'same gates for all' }, { id: 'rev', x: 620, y: 105, w: 120, label: 'Your review', sub: 'by risk tier' }
+    ],
+    edges: [
+      { id: 'y-a', from: 'you', to: 'a' }, { id: 'y-b', from: 'you', to: 'b' }, { id: 'y-c', from: 'you', to: 'c' },
+      { id: 'a-ci', from: 'a', to: 'ci' }, { id: 'b-ci', from: 'b', to: 'ci' }, { id: 'c-ci', from: 'c', to: 'ci' }, { id: 'ci-r', from: 'ci', to: 'rev' }
+    ],
+    steps: [
+      { title: 'Three tasks that do not touch each other', text: 'Parallel agents only help when the work is separable. You split along module boundaries and write each task with its own acceptance criteria.', nodes: ['you'] },
+      { title: 'Each agent gets its own workspace', text: 'A separate branch and working directory per agent, so they can\'t overwrite each other\'s files. Each runs the project\'s check command on its own copy.', nodes: ['a', 'b', 'c'], edges: ['y-a', 'y-b', 'y-c'] },
+      { title: 'Everything meets at the same gate', text: 'Three pull requests go through the same CI as any human change. Enforced module boundaries are what keep the three diffs from colliding.', nodes: ['ci'], edges: ['a-ci', 'b-ci', 'c-ci'] },
+      { title: 'You are now the bottleneck, on purpose', text: 'Three diffs arrive at once. Small, well-scoped tasks keep them reviewable. If you can\'t review what you started, you started too much.', nodes: ['rev'], edges: ['ci-r'] },
+      { title: 'When it goes wrong', text: 'In a tightly coupled codebase the three tasks touch the same files, the merges conflict and the checks take an hour. The agents were never the limit. The architecture was.', nodes: ['a', 'b', 'c', 'ci'], edges: ['a-ci', 'b-ci', 'c-ci'] }
+    ]
+  });
+
+  D.riskTier = el => {
+    const what = [['copy', 'Text, styling, docs', 0], ['logic', 'Business logic', 1], ['data', 'Data model or migration', 2], ['auth', 'Auth, payments, permissions', 3], ['infra', 'CI, infrastructure, dependencies', 3]];
+    const undo = [['easy', 'Instantly, with a flag or revert', 0], ['deploy', 'With a redeploy', 1], ['hard', 'Not cleanly: data changed or messages sent', 2]];
+    const tiers = [
+      ['Automated checks, then a skim', 'CI, an AI review pass and a quick human look are enough. Batch several of these.', 'fine'],
+      ['Review the design and the tests', 'Read the tests first: do they state the requirement? Then the parts of the diff that carry the logic.', ''],
+      ['Line-by-line review, run it yourself', 'Read every line, exercise it locally or in staging, and have a second reviewer (a fresh AI session counts as a first pass, a person as the second).', ''],
+      ['Line by line, a second person, staged rollout', 'Full review by two people, a rollback plan written before merge, release to a small share first, and watch the dashboards. No agent merges this on its own.', 'warn']
+    ];
+    el.innerHTML = `<div class="hd">How much human attention does this change need?</div>
+      <div class="sliders"><label for="rt-what">What does the change touch?<select id="rt-what">${what.map(w => `<option value="${w[2]}">${w[1]}</option>`).join('')}</select></label>
+      <label for="rt-undo">How easily can it be undone?<select id="rt-undo">${undo.map(w => `<option value="${w[2]}">${w[1]}</option>`).join('')}</select></label>
+      <label for="rt-by">Who wrote it?<select id="rt-by"><option value="0">A person</option><option value="0" data-agent="1">An agent, with tests you reviewed</option><option value="1" data-agent="1">An agent, with tests it wrote itself</option></select></label></div>
+      <div class="verdict" aria-live="polite"></div>
+      <figcaption>Risk-tiered review: attention goes where a mistake is expensive or permanent, whoever wrote the change. An agent testing its own code adds a tier because code and tests can share one misunderstanding.</figcaption>`;
+    const v = el.querySelector('.verdict');
+    function draw() {
+      const g = id => +el.querySelector('#' + id).value, t = Math.min(3, Math.max(g('rt-what'), g('rt-undo') + (g('rt-what') ? 1 : 0)) + g('rt-by') - (g('rt-what') === 0 && g('rt-undo') === 0 ? g('rt-by') : 0));
+      v.className = 'verdict' + (t === 3 ? ' danger' : '');
+      v.innerHTML = `<b>Tier ${t + 1} of 4: ${tiers[t][0]}.</b> ${tiers[t][1]}`;
+    }
+    el.addEventListener('change', draw); draw();
+  };
+
+  D.contextBudget = el => {
+    const parts = [['sys', 'Instruction file and system prompt', 0, 60, 6, 'var(--l-core)'], ['tools', 'Tool definitions', 0, 80, 12, 'var(--l-product)'], ['docs', 'Files and retrieved documents', 0, 400, 90, 'var(--l-build)'], ['hist', 'Conversation and tool results so far', 0, 900, 150, 'var(--l-ai)']];
+    const WIN = 1000;
+    el.innerHTML = `<div class="hd">Fill a one-million-token context window</div>
+      <div class="sliders">${parts.map(p => `<label for="cb-${p[0]}">${p[1]}<output></output><input type="range" id="cb-${p[0]}" min="${p[2]}" max="${p[3]}" value="${p[4]}"></label>`).join('')}</div>
+      <div class="ctxbar" role="img" aria-label="Share of the context window used by each part"></div>
+      <div class="verdict" aria-live="polite"></div>
+      <div class="ctl"><button class="btn" data-a="long">Simulate a three-hour session</button><button class="btn" data-a="fresh">Start fresh with a written hand-off</button></div>
+      <figcaption>Sizes are in thousands of tokens and are illustrative. The point is the shape: instructions and tools are paid on every call, history grows until you do something about it, and quality drops well before the window is full.</figcaption>`;
+    const bar = el.querySelector('.ctxbar'), v = el.querySelector('.verdict');
+    function draw() {
+      const val = {}; let total = 0;
+      parts.forEach(p => { const i = el.querySelector('#cb-' + p[0]); val[p[0]] = +i.value; total += +i.value; i.previousElementSibling.textContent = i.value + 'k'; });
+      const scale = Math.max(WIN, total);
+      bar.innerHTML = parts.map(p => `<i style="width:${val[p[0]] / scale * 100}%;background:${p[5]}" title="${p[1]}"></i>`).join('') + (total < WIN ? `<i class="free" style="width:${(WIN - total) / scale * 100}%"></i>` : '');
+      const pct = Math.round(total / WIN * 100);
+      const msgs = [];
+      if (total > WIN) msgs.push('<b>Over the limit.</b> The oldest content is dropped or the call fails. Whatever fell out, the model no longer knows.');
+      else if (pct > 70) msgs.push(`<b>${pct}% full.</b> It still fits, but models recall less reliably from a crowded window. Expect forgotten instructions and repeated mistakes.`);
+      else msgs.push(`<b>${pct}% full.</b> Room to work.`);
+      if (val.sys > 25) msgs.push('The instruction file is large. Past a few thousand tokens, individual rules start being ignored. Move rarely needed knowledge into documents read on demand.');
+      if (val.tools > 40) msgs.push('Many tool definitions: they are sent on every call. Load tools only when a task needs them.');
+      if (val.hist > 500) msgs.push('History dominates. Compact it, hand side tasks to subagents with their own context, or start a new session.');
+      v.className = 'verdict' + (pct > 70 ? ' danger' : ''); v.innerHTML = msgs.join(' ');
+    }
+    el.addEventListener('input', draw);
+    el.addEventListener('click', e => {
+      const a = e.target.dataset && e.target.dataset.a; if (!a) return;
+      const set = (k, x) => { el.querySelector('#cb-' + k).value = x; };
+      if (a === 'long') { set('hist', 820); set('docs', 260); } else { set('hist', 20); set('docs', 60); }
+      draw();
+    });
+    draw();
+  };
+
+  D.routing = el => {
+    const f = [['req', 'Requests per day', 1000, 200000, 1000, 20000, ''], ['small', 'Share routed to the small model', 0, 100, 5, 0, '%'], ['cache', 'Share of input tokens served from cache', 0, 95, 5, 0, '%'], ['pin', 'Large model: input price per million tokens', 1, 20, 1, 5, '$'], ['ratio', 'Small model costs this fraction of the large one', 2, 50, 1, 10, '%']];
+    el.innerHTML = `<div class="hd">Route and cache, then watch the monthly bill</div>
+      <div class="sliders">${f.map(x => `<label for="rt2-${x[0]}">${x[1]}<output></output><input type="range" id="rt2-${x[0]}" min="${x[2]}" max="${x[3]}" step="${x[4]}" value="${x[5]}"></label>`).join('')}</div>
+      <div class="stats"></div><div class="verdict" aria-live="polite"></div>
+      <figcaption>An illustrative model with made-up prices: each request uses 6,000 input and 600 output tokens, output costs five times input, and cached input costs a tenth. Real prices change often, so check your provider. The saving only counts if your evals still pass with the cheaper configuration.</figcaption>`;
+    const stats = el.querySelector('.stats'), verdict = el.querySelector('.verdict');
+    function draw() {
+      const v = {}; f.forEach(x => { const i = el.querySelector('#rt2-' + x[0]); v[x[0]] = +i.value; i.previousElementSibling.textContent = x[6] === '$' ? '$' + i.value : (+i.value).toLocaleString('en-US') + x[6]; });
+      const per = price => (6000 * ((1 - v.cache / 100) + v.cache / 100 * 0.1) * price + 600 * price * 5) / 1e6;
+      const big = per(v.pin), sm = per(v.pin * v.ratio / 100), mix = big * (1 - v.small / 100) + sm * v.small / 100;
+      const base = (6000 * v.pin + 600 * v.pin * 5) / 1e6, month = mix * v.req * 30, baseMonth = base * v.req * 30;
+      const fmt = n => '$' + Math.round(n).toLocaleString('en-US');
+      stats.innerHTML = `<div><b>${fmt(baseMonth)}</b><small>per month, everything on the large model</small></div><div class="${month < baseMonth * 0.6 ? 'fine' : ''}"><b>${fmt(month)}</b><small>per month with your settings</small></div><div><b>${Math.round((1 - month / baseMonth) * 100)}%</b><small>saved</small></div><div><b>$${(mix * 1000).toFixed(2)}</b><small>per 1,000 requests</small></div>`;
+      verdict.innerHTML = v.small === 0 && v.cache === 0 ? 'Every request goes to the most expensive model with nothing cached. This is where most prototypes start, and where many stay.' : v.small > 80 ? 'Almost everything goes to the small model. Check your eval pass rate for the hard cases before you trust this number.' : 'Routing and caching are engineering work with a direct line to gross margin. Rerun your evals on this configuration before you ship it.';
+    }
+    el.addEventListener('input', draw); draw();
+  };
+
   // ---- review the agent's work ----------------------------------------------
   D.flaw = el => {
     const f = (window.PATH_FLAWS || {})[el.dataset.key]; if (!f) { el.remove(); return; }

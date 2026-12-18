@@ -323,3 +323,21 @@ svg.dg .frame { fill: none; stroke: currentColor; stroke-dasharray: 5 4; opacity
 .codelines .miss { opacity: .5; }
 .finds { display: flex; flex-direction: column; gap: 8px; }
 .finds .cap { min-height: 0; }
+
+.ctxbar { display: flex; height: 26px; border-radius: 6px; overflow: hidden; background: var(--sunk); border: 1px solid var(--rule); }
+.ctxbar i { display: block; height: 100%; transition: width .2s; }
+.ctxbar i.free { background: transparent; }
+.sliders select { grid-column: 1 / -1; background: var(--paper); border: 1.5px solid var(--rule); border-radius: 8px; padding: 7px 9px; width: 100%; }
+
+/* ---------- next step, glossary ---------- */
+.next { display: flex; flex-direction: column; gap: 3px; padding: 16px 20px; border-radius: 14px; background: var(--ink); color: var(--paper); text-decoration: none; }
+a.next:hover { color: var(--paper); outline: 3px solid var(--signal); }
+.next .eyebrow { color: inherit; opacity: .7; }
+.next b { font: 700 22px/1.2 var(--display); }
+.next span:last-child { font-size: 15px; opacity: .9; }
+.gloss { margin: 0; display: grid; gap: 8px; }
+.gloss > div { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; }
+.gloss > div[hidden] { display: none; }
+.gloss dt { font: 700 17px var(--display); }
+.gloss dd { margin: 2px 0 0; font-size: 15px; }
+.gloss dd a { font: 600 12px var(--mono); white-space: nowrap; margin-left: 4px; }

@@ -79,13 +79,29 @@
     });
     return `<svg viewBox="0 0 ${W} 290" role="img" aria-label="Route map with ${n} stops from learning how to learn to the capstone">${h}</svg>`;
   }
+  function nextStep() {
+    for (let i = 0; i < stages.length; i++) {
+      const st = stages[i], todo = st.checklist.find(c => !state.done[key(st, c[0])]);
+      if (todo) return { st, i, todo: todo[1], started: stages.some(x => stageProgress(x)[0] > 0) };
+    }
+    return null;
+  }
+  function renderGlossary() {
+    const G = window.PATH_GLOSSARY || [];
+    return `<div class="col" style="--line:var(--signal)"><header class="st-head"><div class="meta"><span class="pill solid">Reference</span><span class="pill">${G.length} terms</span></div>
+      <h1>Glossary</h1><p class="lede">The words this route uses, in plain language, with the stop where each is taught.</p>
+      <div class="ctl"><label for="gl-q">Filter <input type="text" id="gl-q" placeholder="type a word" autocomplete="off"></label></div></header>
+      <dl class="gloss">${G.map(g => { const st = stages.find(x => x.id === g[2]); return `<div data-t="${esc((g[0] + ' ' + g[1]).toLowerCase())}"><dt>${esc(g[0])}</dt><dd>${esc(g[1])} ${st ? `<a href="#${st.id}">Stop ${stages.indexOf(st)}</a>` : ''}</dd></div>`; }).join('')}</dl>
+      <nav class="pager"><a href="#map">← Route map</a></nav></div>`;
+  }
   function renderOverview() {
-    const o = overview;
+    const o = overview, nx = nextStep();
     return `<div class="col wide" style="--line:var(--signal)">
       <header class="hero"><span class="eyebrow">A learning route for software engineers · researched December 2026</span>
         <h1>AI writes the code. <em>You</em> answer for it.</h1>
         <p class="lede">Agents made producing code cheap. The market now pays for what surrounds the code: knowing how software works, checking that it is right, keeping it secure, and deciding what is worth building. This route takes you through those skills in order: ${stages.length} stops, ${stages.reduce((a, x) => a + x.lessons.length, 0)} lessons, and a hands-on AI lab in every one. Plan on 12 to 18 months at 15 to 20 hours a week.</p></header>
       <div class="routemap">${routeMapSvg()}</div>
+      ${nx ? `<a class="next" href="#${nx.st.id}"><span class="eyebrow">${nx.started ? 'Continue where you left off' : 'Your first step'}</span><b>Stop ${nx.i} · ${esc(nx.st.title)}</b><span>Next skill: ${esc(nx.todo)}</span></a>` : '<div class="next"><span class="eyebrow">Route complete</span><b>Every skill is checked off.</b><span>Keep the weekly cadence from the last stop.</span></div>'}
       <section class="block" style="max-width:760px"><h2><small>Start here</small>How to use this guide</h2>
         <ol class="rules">${o.start.map(s => `<li><div><b>${s[0]}.</b> ${s[1]}</div></li>`).join('')}</ol></section>
       <section class="block"><h2><small>AI in every lesson</small>Four ways to work with it</h2>
@@ -105,6 +121,14 @@
         <div class="tablewrap"><table class="plan"><tr><th>Stop</th><th>Time</th><th>How to use AI here</th><th>You leave when</th></tr>
         ${stages.map((st, i) => `<tr><td><a href="#${st.id}"><b>${i} · ${esc(st.title)}</b></a></td><td class="num">${esc(st.time)}</td><td>${esc(st.ai)}</td><td>${esc(st.exit)}</td></tr>`).join('')}</table></div>
         <p class="src">Durations are estimates scaled from established self-study curricula (OSSU, Teach Yourself CS). Stops overlap in practice: security and product habits start early and deepen later.</p></section>
+      <section class="block" style="max-width:760px"><h2><small>A normal week</small>What 15 hours on the route looks like</h2>
+        <div class="tablewrap"><table class="plan"><tr><th>Block</th><th>Hours</th><th>What you do</th></tr>
+        <tr><td>Lessons and demos</td><td class="num">3</td><td>Read two or three lessons. Play with each demo until you can predict what it will do.</td></tr>
+        <tr><td>AI labs</td><td class="num">4</td><td>One lab per lesson, with your assistant or coding agent. Run the check at the end of each.</td></tr>
+        <tr><td>Milestone project</td><td class="num">5</td><td>Build the stop's project. This is where most of the learning happens.</td></tr>
+        <tr><td>Unaided block</td><td class="num">2</td><td>Assistant closed. Rebuild something from earlier in the week, or debug by hand.</td></tr>
+        <tr><td>Review and write</td><td class="num">1</td><td>Spaced self-quiz on older material, update your wrong log, write one short note in public.</td></tr></table></div>
+        <p class="src">Stuck on a word? The <a href="#glossary">glossary</a> explains every term in plain language.</p></section>
       <section class="block" style="max-width:760px"><h2><small>Honest limits</small>What the evidence can't tell you yet</h2><div class="prose">${o.limits}</div></section>
     </div>`;
   }
@@ -177,7 +201,8 @@
     cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */ } }); cleanups = [];
     current = st ? st.id : 'map';
     const main = $('#view');
-    main.innerHTML = st ? renderStage(st) : renderOverview();
+    if (!st && id === 'glossary') current = 'glossary';
+    main.innerHTML = st ? renderStage(st) : current === 'glossary' ? renderGlossary() : renderOverview();
     document.title = st ? st.title + ' · The engineer\'s route' : 'The engineer\'s route';
     main.querySelectorAll('[data-demo]').forEach(el => {
       const fn = DEMOS[el.dataset.demo]; if (!fn) { el.remove(); return; }
@@ -211,6 +236,11 @@
     state.quiz[k] = +o.dataset.opt; save();
     const st = stages.find(s => k.startsWith(s.id + '/')), q = st.quiz.find(x => key(st, x.id) === k);
     box.outerHTML = renderQ(st, q);
+  });
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'gl-q') return;
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll('.gloss > div').forEach(d => { d.hidden = !!q && !d.dataset.t.includes(q); });
   });
   window.addEventListener('hashchange', () => route(false));
 

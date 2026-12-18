@@ -376,5 +376,60 @@ Give me at most 7 items: title, link, and one sentence on why it matters for som
 Flag anything that changes how I should work this week. Do not summarise the articles; I will read the ones I pick.`,
     'You published the weekly note, in your own words, on something you read in full.');
 
+  // ------------------------------------------------------------ added lessons
+  lab('foundations/reading', 'coach', 'Read first, then check your reading against the model',
+    ['Pick a 150 to 300 line file from a well-known open-source project.', 'Write, in five sentences, what it does and one thing it does not handle.', 'Ask the model to question your reading.', 'Settle every disagreement by running the code.'],
+    `Here is a file I have not seen before: [paste]
+Here is my reading of it: [your five sentences].
+Do not explain the file. Ask me 5 questions that test whether I understood it: what happens for a specific input, why a particular line exists, what breaks if I remove something.
+After each answer tell me if I am right, pointing at the line that shows it.`,
+    'You ran the code for every answer you got wrong. Your explanation and the program\'s behaviour now agree.');
+  lab('building/slices', 'build', 'One slice, one session, one reviewed diff',
+    ['Write acceptance criteria for the thinnest useful slice.', 'Start a fresh agent session and ask for a plan.', 'Approve, then let it write tests, then code.', 'Review the diff, merge, and close the session.'],
+    `Slice: a signed-in user can [one action], and sees [one result].
+Acceptance criteria:
+- [happy path]
+- [validation failure shows a clear message]
+- [another user cannot see or change this data]
+Out of scope: [list].
+Plan first: files, tests, data changes. Wait for my approval. Then tests, then implementation, running the check command after each step.`,
+    'The slice works in the deployed app, the diff is under about 300 lines, and you started the next slice in a new session.');
+  lab('architecture/agentready', 'build', 'Ask an agent how hard your repository is to work in',
+    ['Start a fresh agent session with no extra context.', 'Give it a small real task and ask it to narrate where it got lost.', 'Fix the top three obstacles in the repository, not in the prompt.', 'Repeat with a new session and compare.'],
+    `You are new to this repository. Task: [small real change].
+Before doing it, report as a newcomer would:
+1. What did you have to read to find where this change goes?
+2. What could you not find out from the repository itself?
+3. How do you verify your change, and how long does that take?
+4. What nearly led you to change the wrong place?
+Then propose the 3 changes to the repository (docs, structure, scripts) that would have helped most.`,
+    'A second fresh session completes a similar task with fewer wrong turns and runs the check command without being told how.');
+  lab('quality/agentsci', 'build', 'Put an AI reviewer in CI and measure it for two weeks',
+    ['Add an AI review step to pull requests.', 'Instruct it to report only findings with a failing scenario.', 'For two weeks, mark each finding: real, noise or wrong.', 'Tune the instruction, or remove the step, based on the tally.'],
+    `Set up an automated review on pull requests in this repository's CI.
+The reviewer must: read the diff and the files it touches; report only correctness, security or data-loss findings; give for each the line, a concrete failing scenario and its confidence; post nothing when it finds nothing.
+It runs with read-only access and no secrets. Show me the configuration and explain what it can and cannot access.`,
+    'You have a tally. Keep the reviewer only if most of what it reports is real.');
+  lab('ai/context', 'build', 'Audit what your agent actually sees',
+    ['Print or inspect the full context of one agent session.', 'Measure the share taken by instructions, tools, files and history.', 'Cut the instruction file by half without losing anything true.', 'Rerun the same task and compare the result.'],
+    `Read our AGENTS.md and list every instruction in it.
+For each: is it still true? Is it specific enough to act on? Would you have done it anyway? Does it conflict with another?
+Propose a version half the length that keeps only instructions that are true, specific and change your behaviour.
+Then tell me which knowledge belongs in separate documents you read only when a task needs them.`,
+    'The shorter file produces the same or better results on a task you repeat, and you can say what each remaining line is for.');
+  lab('ai/cost', 'build', 'Find the cheapest configuration that still passes your evals',
+    ['Take your eval set from the evals lesson.', 'Run it against a large and a small model, with and without caching.', 'Add a simple router and run again.', 'Pick by cost per successful task.'],
+    `Extend our eval runner to compare configurations.
+For each of: large model; small model; router (small first, escalate when the small model's answer fails the schema or a confidence check), each with and without prompt caching:
+report pass rate per failure type, median and 95th percentile latency, and cost per successful task.
+Output one table. Do not recommend a configuration; I will choose.`,
+    'You chose a configuration from the table and can state what quality you gave up, if any, for the saving.');
+  lab('product/aiux', 'spar', 'Have the model review your AI feature as a wary user',
+    ['Record or describe your feature\'s full flow, including a wrong answer.', 'Ask for a review from a user who has been burned by AI before.', 'Fix the top issue.', 'Watch one real person use it without helping them.'],
+    `Here is the flow of my AI feature, screen by screen, including what happens when the model is wrong, slow or unavailable: [describe or paste].
+Review it as a user who does not trust AI output.
+Where would you be unable to check an answer? Where could it do something you can't undo? Where would you not know what it is doing? What happens to your work if it fails halfway?`,
+    'A real person recovered from a wrong answer in your feature without your help.');
+
   window.PATH_LABS = L;
 })();
