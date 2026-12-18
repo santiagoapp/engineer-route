@@ -112,6 +112,10 @@
       <section class="block"><h2><small>AI in every lesson</small>Four ways to work with it</h2>
         <p style="max-width:760px">You use AI at every stop, from the first day. What changes is who does the thinking. Each lab is marked with one of four modes, and the route moves from mostly Coach at the start to mostly Builder at the end.</p>
         <div class="cards">${o.modes.map(m => `<div class="fact"><span class="eyebrow">${m[2]}</span><span class="n" style="font-size:26px">${m[1]}</span><p>${m[3]}</p></div>`).join('')}</div></section>
+      <section class="block"><h2><small>Then and now</small>How the daily work changed</h2>
+        <div class="tablewrap"><table class="plan"><tr><th></th><th>The older way</th><th>How it is done now</th></tr>
+        ${o.shift.map(r => `<tr><td><b>${r[0]}</b></td><td style="color:var(--muted)">${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table></div>
+        <p class="src" style="max-width:760px">The left column still matters as a foundation: you can't review what you could never have written. The route teaches both, in the order that makes the right column safe.</p></section>
       <section class="block"><h2><small>Why the route exists</small>What changed in the market</h2>
         <div class="cards">${o.facts.map(f => `<div class="fact"><span class="n">${f[0]}</span><p>${f[1]}</p><small>${f[2]}</small></div>`).join('')}</div>
         <div class="prose" style="max-width:760px">${o.marketNote}</div></section>

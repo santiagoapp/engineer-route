@@ -961,6 +961,20 @@ ${mine ? '{ "id": 1042, "customer": "Ana",  "total": 180.00 }' : check ? '{ "err
     draw();
   };
 
+  D.tshape = (el, ctx) => {
+    const rows = ctx.stages.slice(1, -1).map(st => { const [d, t] = ctx.progress(st); return { st, i: ctx.stages.indexOf(st), p: d / t }; });
+    const best = rows.slice().sort((a, b) => b.p - a.p)[0], any = rows.some(r => r.p > 0);
+    const W = 720, colW = W / rows.length, H = 250;
+    el.innerHTML = `<div class="hd">Your T so far, from the skills you have ticked</div>
+      <div class="scroll"><svg class="dg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar per stop showing the share of its skills you have ticked">
+      <line class="edge" x1="0" y1="40" x2="${W}" y2="40"/>
+      ${rows.map((r, k) => `<a href="#${r.st.id}"><rect x="${k * colW + 12}" y="40" width="${colW - 24}" height="${Math.max(4, r.p * 170)}" rx="4" fill="var(--l-${r.st.line})" opacity="${r.p ? 1 : 0.25}"/>
+        <text x="${k * colW + colW / 2}" y="30" text-anchor="middle" style="font-weight:600">${esc(r.st.short)}</text>
+        <text class="sub" x="${k * colW + colW / 2}" y="${58 + Math.max(4, r.p * 170)}" text-anchor="middle">${Math.round(r.p * 100)}%</text></a>`).join('')}</svg></div>
+      <div class="verdict" aria-live="polite">${any ? `Your deepest column so far is <a href="#${best.st.id}"><b>${esc(best.st.title)}</b></a>. A good stem is usually the stop you kept returning to because you enjoyed it, not only the one where you ticked the most.` : 'Nothing ticked yet. As you check off skills at each stop, the bar across the top fills in and one column starts to grow downward. That shape is your T.'}</div>
+      <figcaption>The bar across the top is breadth: every stop at working level. The stem is the one column you take much deeper. Each column links to its stop.</figcaption>`;
+  };
+
   // ---- review the agent's work ----------------------------------------------
   D.flaw = el => {
     const f = (window.PATH_FLAWS || {})[el.dataset.key]; if (!f) { el.remove(); return; }
