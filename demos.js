@@ -692,5 +692,33 @@ ${mine ? '{ "id": 1042, "customer": "Ana",  "total": 180.00 }' : check ? '{ "err
     ]
   });
 
+  // ---- review the agent's work ----------------------------------------------
+  D.flaw = el => {
+    const f = (window.PATH_FLAWS || {})[el.dataset.key]; if (!f) { el.remove(); return; }
+    const bad = Object.keys(f.bad).map(Number), found = new Set(), missed = new Set(); let shown = false;
+    function draw() {
+      const all = found.size === bad.length;
+      el.innerHTML = `<div class="hd">Review the agent's work · find ${bad.length === 1 ? 'the flaw' : 'all ' + bad.length + ' flaws'}</div>
+        <p>${esc(f.ask)} <span class="src">Click the line you would flag in review.</span></p>
+        <div class="scroll"><div class="codelines" role="group" aria-label="Code to review">${f.code.map((c, k) => {
+          const n = k + 1, hit = found.has(n) || (shown && bad.includes(n));
+          return c.trim() === '' ? '<span class="gap"></span>' : `<button data-n="${n}" class="${hit ? 'hit' : missed.has(n) ? 'miss' : ''}" ${hit ? 'aria-pressed="true"' : ''}><i>${n}</i><code>${esc(c)}</code></button>`;
+        }).join('')}</div></div>
+        <div class="finds" aria-live="polite">${bad.filter(n => found.has(n) || shown).map(n => `<div class="verdict"><b>Line ${n}.</b> ${esc(f.bad[n])}</div>`).join('')}
+          ${!all && !shown && missed.size ? `<div class="verdict danger">Line ${[...missed].pop()} is not where the problem is. Ask yourself what input, second call or failure would break this code.</div>` : ''}
+          ${all || shown ? `<div class="cap"><b>${all ? 'Found.' : 'The answer.'}</b>${esc(f.takeaway)}</div>` : ''}</div>
+        <div class="ctl"><output>${found.size} of ${bad.length} found${missed.size ? ' · ' + missed.size + ' wrong guess' + (missed.size > 1 ? 'es' : '') : ''}</output>${all || shown ? '<button class="btn" data-a="reset">Try again</button>' : '<button class="btn" data-a="show">Show me</button>'}</div>`;
+    }
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-n]'), a = e.target.dataset && e.target.dataset.a;
+      if (a === 'show') { shown = true; draw(); return; }
+      if (a === 'reset') { found.clear(); missed.clear(); shown = false; draw(); return; }
+      if (!b || shown) return;
+      const n = +b.dataset.n; if (bad.includes(n)) { found.add(n); missed.clear(); } else missed.add(n);
+      draw();
+    });
+    draw();
+  };
+
   window.PATH_DEMOS = D;
 })();
