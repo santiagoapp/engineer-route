@@ -23,11 +23,11 @@
     ],
     rules: [
       ['Attempt first.', 'Work on the problem for a fixed 20 to 30 minutes before you open an assistant.'],
-      ['Ask for hints and concepts, not code.', 'Use a learning mode, or a standing instruction to act as a tutor: one step at a time, and ask for your prediction first.'],
+      ['While learning something new, ask for hints and questions, not code.', 'Use Coach mode: one step at a time, with your prediction first. Once you can verify the result yourself, switch to Builder.'],
       ['Debug it yourself first.', 'Form a hypothesis and test it before you ask. Delegated debugging produced the lowest scores in the Anthropic trial.'],
       ['Explain back every line.', 'Do not merge anything you cannot explain to another person.'],
       ['Rebuild from memory a day later.', 'That is retrieval practice and spacing in one move, the two best-evidenced study techniques.'],
-      ['Widen AI use as your ability to check grows.', 'Keep no-AI blocks for skills still forming. Use AI freely for output in areas you have mastered.']
+      ['Hand over more as your ability to check grows.', 'Use Coach and Adversary modes for skills still forming, keep one unaided block a week, and use Builder mode freely where you can verify the result.']
     ],
     patterns: `<figure class="demo"><div class="hd">How the AI was used predicted the score</div>${bars([
       ['Generate, then question until understood', 86, 0, 2], ['Ask for code and explanation together', 68, 0, 3], ['Ask concepts only, fix errors alone', 65, 0, 7],
@@ -66,7 +66,7 @@
           <p>In a field experiment with nearly a thousand high school students, an unrestricted chatbot lifted practice scores 48% and left students 17% worse than the control group on the later exam without it. A version prompted to give hints instead of answers lifted practice 127% and did no harm (Bastani and colleagues).</p>${overview.patterns}
           <p>Self-assessment fails for everyone. Struggling novices using LLMs left one study believing they had done better than they had, and METR's experienced developers misjudged even the direction of AI's effect on their speed. This is why every stop on this route ends with a check you do unaided.</p>` },
         { id: 'protocol', title: 'The attempt-first protocol', demo: 'modePicker', body: `<p>These six rules are a synthesis of the evidence above. They are consistent with it, though the protocol as a whole has not been tested as an intervention.</p>
-          <ol><li><strong>Attempt first</strong> for a fixed 20 to 30 minutes.</li><li><strong>Ask for hints and concepts</strong>, not code.</li><li><strong>Debug it yourself first:</strong> hypothesis, then test, then ask.</li><li><strong>Explain back</strong> every line you accept.</li><li><strong>Rebuild from memory</strong> a day or more later.</li><li><strong>Keep no-AI blocks</strong> for skills still forming.</li></ol>
+          <ol><li><strong>Attempt first</strong> for a fixed 20 to 30 minutes.</li><li><strong>Ask for hints and concepts</strong>, not code, while the material is new to you.</li><li><strong>Debug it yourself first:</strong> hypothesis, then test, then ask.</li><li><strong>Explain back</strong> every line you accept.</li><li><strong>Rebuild from memory</strong> a day or more later.</li><li><strong>Keep one unaided block a week</strong>, so you always know what you can do alone.</li></ol>
           <p>Give your assistant a standing instruction so you don't have to resist the shortcut each time. Most assistants also have a built-in study or learning mode that does this.</p>
           <pre>Act as my tutor, not my pair programmer.
 - Ask what I have tried before you help.
@@ -76,6 +76,19 @@
 - If I ask for the answer outright, remind me of this rule once.</pre>` },
         { id: 'tools', title: 'Your AI-native workbench', body: `<p>An engineer's desk in 2026 has two AI tools on it from day one: a <strong>chat assistant</strong> with a learning mode, for thinking and being questioned, and a <strong>coding agent</strong> that works inside your repository through the shell. You will use both at every stop. What changes along the route is how much you hand over.</p>
           <ul><li><strong>Permission modes:</strong> start an agent in plan or read-only mode. Read each command before you approve it. Widen what it may do as your checks improve.</li><li><strong>An instruction file</strong> (AGENTS.md or CLAUDE.md) at the root of each project: how to run tests, how to lint, your conventions. Short and true.</li><li><strong>A check the agent can run:</strong> even a practice repository gets a test command on day one.</li></ul>
+          <p class="src">A complete instruction file for a small project. Notice how short it is.</p>
+          <pre># AGENTS.md
+## Commands
+- Check everything: make check   (lint, types, tests; about 40 s)
+- Run one test: pytest tests/test_cart.py -k discount
+## Conventions
+- Python 3.13, type hints required, no new dependencies without asking.
+- Money is integer cents. Never floats.
+- Each module exposes its public functions in __init__.py. Do not import internals.
+## Rules
+- Write or update tests before changing behaviour.
+- Never edit files under migrations/ that are already merged.
+- Say what you did not verify.</pre>
           <p>Underneath sit three older tools. Learn enough of each to read what the agent is doing with them.</p>
           <ul><li><strong>The shell:</strong> move around the file system, run programs, read their output, pipe one into another. Coding agents work through the same shell, so reading a command before it runs is a safety skill.</li><li><strong>An editor</strong> you can navigate without the mouse: open by name, jump to definition, search across files.</li><li><strong>Git basics:</strong> commit, diff, branch, undo. A diff is how you will read most of the code you ever review.</li></ul>
           <p>Start a <strong>wrong log</strong>: a plain file where you note each time an AI answer turned out to be wrong and how you found out. It trains the judgment that agents can't supply, and it becomes your personal list of what to double-check.</p>` }
@@ -102,7 +115,7 @@
       id: 'foundations', line: 'core', lineName: 'Core line', title: 'Programs and machines', short: 'Foundations',
       tagline: 'One language in depth, a model of memory, and debugging as a method.',
       time: '6 to 8 weeks', ai: 'Coach and adversary: AI explains, quizzes and plants bugs. You write the code.',
-      why: `<p>Andrew Ng's summary of the shift: memorising syntax is becoming obsolete, while developers who understand how software works vastly outperform those who generate code without understanding. You can't ask for a trade-off, or check one, if you don't know it exists. This stop builds the mental model of what a program does when it runs, by hand, because this is exactly the condition, unfamiliar material, where AI assistance was found to cost comprehension without buying significant speed.</p>`,
+      why: `<p>Andrew Ng's summary of the shift: memorising syntax is becoming obsolete, while developers who understand how software works vastly outperform those who generate code without understanding. You can't ask for a trade-off, or check one, if you don't know it exists. This stop builds the mental model of what a program does when it runs. You write the code yourself here, with AI as your coach and as the adversary that tests you, because unfamiliar material is exactly where handing the work over was found to cost comprehension without buying significant speed.</p>`,
       lessons: [
         { id: 'language', title: 'One language, properly', body: `<p>Pick one general-purpose language and stay with it for this stop and the next. Python and TypeScript are the two most used on GitHub; either works. What matters is that you can predict what a piece of code will do before you run it.</p>
           <ul><li><strong>Values and types:</strong> numbers, strings, booleans, collections; what converts to what, and when that silently goes wrong.</li><li><strong>Control flow:</strong> conditions, loops, early returns.</li><li><strong>Functions:</strong> parameters, return values, scope, functions as values.</li><li><strong>Data modelling:</strong> records, classes or types to represent the things in your problem.</li><li><strong>Errors:</strong> exceptions or result values, and the difference between a bug and an expected failure.</li><li><strong>Modules:</strong> splitting code into files with clear public parts.</li></ul>
@@ -200,7 +213,15 @@
           <p>Late in this stop, start working with one coding agent inside this repository. The tests are its check and yours. Read every diff it produces.</p>` },
         { id: 'slices', title: 'Build in vertical slices with an agent', demo: 'specLoop', body: `<p>The working rhythm of 2026 is a loop between you and a coding agent. The agent types. You decide what is being built, what done means, and whether the result is right.</p>
           <p>Keep each pass through the loop small: one <strong>vertical slice</strong> that goes from the interface through the API to the database and can be shown to a user. A slice of a day or less keeps the diff reviewable, keeps the agent's context focused, and gives you something real to react to.</p>
-          <ul><li><strong>Write the slice as acceptance criteria</strong> that could become tests, plus what is out of scope.</li><li><strong>Ask for a plan first</strong> and edit it. Correcting a plan costs a minute; correcting a finished implementation costs an hour.</li><li><strong>Tests before code</strong>, so the agent has a target and you have a check.</li><li><strong>Review the diff, not the summary.</strong></li><li><strong>Commit after every green step</strong>, so you can always go back.</li><li><strong>Start a fresh session for the next slice.</strong> Long sessions drift.</li></ul>` },
+          <ul><li><strong>Write the slice as acceptance criteria</strong> that could become tests, plus what is out of scope.</li><li><strong>Ask for a plan first</strong> and edit it. Correcting a plan costs a minute; correcting a finished implementation costs an hour.</li><li><strong>Tests before code</strong>, so the agent has a target and you have a check.</li><li><strong>Review the diff, not the summary.</strong></li><li><strong>Commit after every green step</strong>, so you can always go back.</li><li><strong>Start a fresh session for the next slice.</strong> Long sessions drift.</li></ul>
+          <div class="worked"><h4>Worked example: forty minutes on one slice</h4>
+          <ol><li><span>You, 5 min</span>Write the slice: "A signed-in user can archive a project. Archived projects disappear from the list and can be restored. Another user's project can't be archived. Out of scope: bulk archive, permanent delete."</li>
+          <li><span>Agent, 2 min</span>Plan: add an <code>archived_at</code> column, two endpoints, a filter on the list query, five tests. It asks: should archived projects still count toward the plan limit?</li>
+          <li><span>You, 3 min</span>You answer the question (no), and strike one item: it proposed a new "soft delete" helper class, and the codebase already has one.</li>
+          <li><span>Agent, 8 min</span>Writes five failing tests, then the code, runs the check after each step, commits four times.</li>
+          <li><span>You, 15 min</span>Read the diff. The migration and filter are fine. You find that restore does not check ownership: the test for "another user" covered archive only. You ask for the missing test first, watch it fail, then the fix.</li>
+          <li><span>You, 5 min</span>Click through it in the deployed preview, merge, close the session.</li></ol>
+          <p>The agent typed every line. The two things that made the result correct, the answer about plan limits and the missing ownership check, came from you.</p></div>` },
         { id: 'user1', title: 'First contact with a user', body: `<p>Before you write code, do three small things that most engineers skip.</p>
           <ul><li><strong>One interview</strong> about past behaviour: "tell me about the last time you had this problem" beats "would you use this?". People are kind about ideas and honest about what they did.</li><li><strong>A one-page spec:</strong> the problem, who has it, what done looks like, and what you are deliberately not building.</li><li><strong>A usability and accessibility pass</strong> before you call it finished.</li></ul>
           <div class="tablewrap"><table class="plan"><tr><th>Check</th><th>Target</th></tr>
@@ -251,7 +272,18 @@
           <ul><li><strong>One command to check everything.</strong> If tests, types and lint run in under a few minutes from a single command, an agent can verify its own work. If they take forty minutes or need tribal knowledge, it can't.</li><li><strong>Boundaries that are enforced,</strong> so a task in one module can't quietly reach into another. This is what makes it safe to run several agents in parallel.</li><li><strong>Knowledge in the repository:</strong> instruction file, decision records, a short map of where things live. An agent only knows what it can read.</li><li><strong>Typed interfaces and small files.</strong> Types are checks that run instantly; small files fit in context.</li><li><strong>Conventions over cleverness.</strong> The more your code looks like the well-known pattern, the better a model predicts it.</li><li><strong>Isolated workspaces:</strong> a separate branch or worktree per agent task, merged through the same CI as everything else.</li></ul>
           <p>DORA's finding that loosely coupled teams gain most from AI is this lesson seen from above.</p>` },
         { id: 'adr', title: 'Write decisions down', body: `<p>Architecture is the set of decisions that are expensive to change. Recording why you made them is what lets a teammate, your future self or a coding agent work within them.</p>
-          <ul><li><strong>Architecture decision record:</strong> one page per decision. Context, the decision, the options you rejected, the consequences.</li><li><strong>C4 diagrams:</strong> zoom levels from system context down to containers and components, so each picture answers one question.</li><li><strong>Design document:</strong> the problem, constraints, proposed design, alternatives, risks and rollout. Written before the code, reviewed by others.</li></ul>
+          <ul><li><strong>Architecture decision record:</strong> one page per decision. Context, the decision, the options you rejected, the consequences. Example below.</li><li><strong>C4 diagrams:</strong> zoom levels from system context down to containers and components, so each picture answers one question.</li><li><strong>Design document:</strong> the problem, constraints, proposed design, alternatives, risks and rollout. Written before the code, reviewed by others.</li></ul>
+          <pre># ADR 7: Send email through a queue
+Status: accepted, 2026-11-03
+Context: Signup calls the email provider inline. When the provider is slow,
+  signup takes 8 s, and it fails outright during provider outages (3 this quarter).
+Decision: Signup writes an "email.requested" job to the queue and returns.
+  A worker sends it, retrying with backoff. Jobs carry an idempotency key.
+Rejected: (a) longer timeout: hides the problem. (b) a second provider as
+  fallback: doubles integration work, still inline.
+Consequences: Welcome emails may arrive up to a minute late. We now operate
+  a queue and a worker, and must monitor queue depth. Duplicate sends are
+  prevented by the key, not by hoping retries do not overlap.</pre>
           <p>Practise six to eight classic design problems on paper (URL shortener, news feed, chat, rate limiter), choosing each for a different trade-off. Ask an assistant to critique your design after you have drawn it, never before.</p>` }
       ],
       aiDo: ['Ask it to attack your design: where does this fail, what did I not consider?', 'Use it to research how real systems solved a problem, then check the sources', 'Give an agent a written plan and tests, and review the result against the plan'],
@@ -299,6 +331,13 @@
         { id: 'review', title: 'Code review when most code is generated', body: `<p>Review is where the bottleneck moved. Reading every line with equal attention does not scale, so tier it by risk.</p>
           <ul><li><strong>High risk</strong> (authentication, payments, data migrations, anything that deletes): read every line, run it, ask for the tests first.</li><li><strong>Medium</strong> (business logic): check the design, the tests and the edge cases.</li><li><strong>Low</strong> (copy, styling, generated boilerplate): rely on automated checks and a skim.</li></ul>
           <p>Ask of any change: is it small enough to review? Does it do one thing? Do the tests fail without it? Would I be comfortable being paged for it? Keep pull requests small; vendor telemetry reports AI-assisted pull requests growing much larger, which makes each one harder to check.</p>
+          <p class="src">What a useful review comment looks like, from a person or an AI reviewer:</p>
+          <pre>orders/service.py line 88   severity: high   confidence: high
+cancel_order() refunds before checking order.status.
+Scenario: a customer cancels twice quickly. Both requests pass the check on
+line 80, and both reach the refund. Result: double refund.
+Suggest: do the status change and refund in one transaction, and have the
+second request fail on the updated status. Add a test with two concurrent cancels.</pre>
           <p>Two patterns the Thoughtworks Radar warns against: approving agent output you did not really examine ("human in the loop" as theatre), and forwarding unverified model output to a colleague as if it were your work.</p>` },
         { id: 'agentsci', title: 'Agents in your delivery pipeline', demo: 'riskTier', body: `<p>Agents are no longer only at your desk. Teams now run them inside the pipeline, where they work without anyone watching. That makes the rules around them part of your delivery design.</p>
           <ul><li><strong>AI review on every pull request,</strong> as a first pass before a person looks. Tune it to report only findings tied to a concrete failure, or people learn to ignore it.</li><li><strong>Scheduled maintenance agents:</strong> dependency updates, flaky-test fixes, documentation drift. Each opens a small pull request that goes through the normal checks.</li><li><strong>Agent-authored changes get the same gates</strong> as human ones, and no agent approves its own work. A fresh session, or a different model, reviews.</li><li><strong>Least privilege for automation:</strong> a pipeline agent gets a sandbox, a scoped token and no production credentials.</li><li><strong>Risk decides how much human attention a change gets.</strong> Use the matrix below.</li></ul>
@@ -411,7 +450,17 @@
         { id: 'rag', title: 'Retrieval: giving a model your data', demo: 'ragFlow', body: `<p>Retrieval-augmented generation is how a product answers from documents the model was never trained on. It is a search problem first and a generation problem second.</p>` },
         { id: 'evals', title: 'Evals: how you know it works', demo: 'evalLab', body: `<p>A demo shows that a feature can work. An evaluation shows how often it does. Hamel Husain and Shreya Shankar call <strong>error analysis</strong> the most important activity, and their loop is simple:</p>
           <ol><li>Collect about 100 real traces of your system.</li><li>Read them and write free-form notes on what went wrong.</li><li>Group the notes into failure types and count them.</li><li>For each common failure, write a binary pass or fail check: a code assertion where a rule can detect it, otherwise a narrow model judge that you validate against your own labels.</li><li>Fix the biggest failure, rerun, repeat. Run the checks in CI and on production traffic.</li></ol>
-          <p>Prefer pass or fail to 1-to-5 scores; nobody can say what a 3 means. And look at your data before buying a tool. The reading is the work.</p>` },
+          <p>Prefer pass or fail to 1-to-5 scores; nobody can say what a 3 means. And look at your data before buying a tool. The reading is the work.</p>
+          <p class="src">A judge for one failure type, written after seeing that failure in real traces:</p>
+          <pre>You are checking ONE thing: does the answer state anything about refunds,
+prices or deadlines that the SOURCE does not support?
+
+SOURCE: {retrieved policy text}
+ANSWER: {the bot's answer}
+
+Reply with exactly one line of JSON:
+{"verdict": "pass" | "fail", "unsupported_claim": "quote it, or empty"}
+"I don't know" or "contact support" is a pass.</pre>` },
         { id: 'aisec', title: 'Security for systems that read instructions', demo: 'trifecta', body: `<p>Prompt injection is first on OWASP's 2026 Top 10 for LLM applications, and excessive agency is third. A model can't reliably tell the instructions you gave it from instructions hidden in a web page, email or document it reads. So the prompt is never a security boundary.</p>
           <p>Defences are architectural: limit what the agent can reach, run it in a sandbox, require human approval for actions that send data out or can't be undone, and treat model output as untrusted input to the rest of your system.</p>` },
         { id: 'judgment', title: 'Judgment: when not to use AI', body: `<p>In METR's 2025 trial, experienced developers working in codebases they knew well took 19% longer with AI tools and believed they had been about 20% faster. A 2026 follow-up leans toward a speed-up with newer tools, but its confidence intervals include zero and METR calls it very weak evidence. No controlled study supports any specific multiplier. The lasting lesson is about calibration: felt speed is not measured speed.</p>
@@ -464,7 +513,21 @@
           <p>Marty Cagan names four risks to settle before spending build time: <strong>value</strong> (will they want it?), <strong>usability</strong> (can they work out how to use it?), <strong>feasibility</strong> (can we build it?), <strong>viability</strong> (does it work for the business?). Engineers own feasibility and should have an opinion on the other three.</p>
           <p>AI prototyping tools make a realistic clickable prototype a matter of hours. They do not produce customer evidence. Use them to put something in front of users sooner, state in advance what result would make you drop the idea, and throw prototypes away.</p>` },
         { id: 'define', title: 'Define and prioritise', demo: 'rice', body: `<p>A specification turns a problem into a bounded, testable statement. Writing one for a teammate and briefing a coding agent are the same skill. A useful minimum:</p>
-          <ul><li>The problem, and the evidence that it is real</li><li>Who has it</li><li>The outcome metric that will move</li><li><strong>Appetite:</strong> how much time this is worth. From Shape Up: fix the time, vary the scope.</li><li>A sketch of the solution</li><li><strong>Non-goals:</strong> what you are deliberately leaving out</li><li>Acceptance criteria that could be turned into tests</li><li>How it rolls out and how you will measure it</li></ul>` },
+          <ul><li>The problem, and the evidence that it is real</li><li>Who has it</li><li>The outcome metric that will move</li><li><strong>Appetite:</strong> how much time this is worth. From Shape Up: fix the time, vary the scope.</li><li>A sketch of the solution</li><li><strong>Non-goals:</strong> what you are deliberately leaving out</li><li>Acceptance criteria that could be turned into tests</li><li>How it rolls out and how you will measure it</li></ul>
+          <pre># Spec: export invoices as CSV
+Problem: Finance teams re-type invoice data into their accounting tool.
+  7 of 12 interviewed customers do this monthly; 2 named it as a reason to churn.
+Who: account admins on paid plans.
+Outcome: 30% of paid accounts export at least once in the first month.
+Appetite: 1 week.
+Sketch: an "Export CSV" button on the invoices page, respecting current filters.
+Non-goals: scheduled exports, other formats, custom columns.
+Acceptance:
+- Exports exactly the invoices shown, one row each, amounts in the account currency.
+- A non-admin gets 403. An admin of another account can't export this one.
+- 10,000 invoices export in under 10 s.
+Rollout: behind a flag to 10 accounts, then all. Track event invoice_exported.</pre>
+          <p class="src">Short enough to read in two minutes, specific enough that a teammate or a coding agent could build it without asking what you meant.</p>` },
         { id: 'aiux', title: 'Designing AI features people can trust', body: `<p>A feature built on a model is sometimes wrong, sometimes slow and never fully predictable. Good AI products are designed around those facts instead of hiding them.</p>
           <div class="tablewrap"><table class="plan"><tr><th>The model's nature</th><th>What the product should do</th></tr>
           <tr><td>It can be confidently wrong</td><td>Show sources. Make checking the answer easier than trusting it.</td></tr>
