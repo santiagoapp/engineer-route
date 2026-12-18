@@ -448,3 +448,30 @@ svg.dg rect { transition: fill .2s; }
 @media (max-width: 880px) { .kgrid { grid-template-columns: 1fr; } }
 .kgrid > div, .kit { min-width: 0; } .kit .prompt pre { overflow-wrap: anywhere; }
 .ktests i { line-height: 1; }
+
+/* ---- animation-first algorithm lessons ---- */
+svg.dg .tn { fill: var(--paper); stroke: currentColor; stroke-width: 1.5; }
+svg.dg .tn.on { fill: color-mix(in srgb, var(--line) 22%, var(--surface)); stroke: var(--line); stroke-width: 3; }
+svg.dg .tn.end { stroke-width: 4; } svg.dg .tn.und { fill: color-mix(in srgb, var(--line) 9%, var(--surface)); }
+svg.dg .edge.faded { opacity: .15; } svg.dg .edge.try { stroke: var(--signal); stroke-width: 3; opacity: 1; stroke-dasharray: 5 4; }
+svg.dg .box.dim { opacity: .45; }
+svg.dg .bit { fill: var(--paper); stroke: var(--rule); stroke-width: 1.5; } svg.dg .bit.set { fill: color-mix(in srgb, var(--ink) 22%, var(--surface)); }
+svg.dg .bit.hit { stroke: var(--good); stroke-width: 3.5; } svg.dg .bit.miss { stroke: var(--bad); stroke-width: 3.5; }
+svg.dg .kdot { stroke: var(--surface); stroke-width: 1.5; } svg.dg .kdot.mv { stroke: var(--ink); stroke-width: 3.5; } svg.dg .kdot.off { opacity: .22; }
+svg.dg .srvn { stroke: var(--ink); stroke-width: 1.5; }
+svg.dg .sq { fill: var(--paper); stroke: var(--rule); } svg.dg .sq.dk { fill: var(--sunk); }
+svg.dg .sq.good { fill: color-mix(in srgb, var(--good) 35%, var(--surface)); } svg.dg .sq.bad { fill: color-mix(in srgb, var(--bad) 38%, var(--surface)); }
+svg.dg .qn { font: 400 24px serif; }
+svg.dg .dp { fill: var(--paper); stroke: var(--rule); } svg.dg .dp.cur { fill: color-mix(in srgb, var(--line) 30%, var(--surface)); stroke: var(--line); stroke-width: 2.5; } svg.dg .dp.src { fill: color-mix(in srgb, var(--line) 10%, var(--surface)); stroke: var(--line); }
+svg.dg .tick { stroke: var(--rule); stroke-width: 1; }
+svg.dg .iv { fill: color-mix(in srgb, var(--ink) 20%, var(--surface)); } svg.dg .iv.take { fill: var(--good); } svg.dg .iv.skip { opacity: .3; } svg.dg .iv.cur { stroke: var(--ink); stroke-width: 2.5; }
+svg.dg .cell { fill: none; stroke: var(--rule); stroke-dasharray: 3 4; } svg.dg .cell.in { fill: color-mix(in srgb, var(--line) 10%, transparent); stroke: var(--line); }
+svg.dg .qpt { fill: var(--signal); stroke: var(--surface); stroke-width: 2.5; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; } .btn.chip { font-weight: 500; font-size: 13.5px; padding: 5px 11px; border-width: 1px; border-radius: 999px; text-align: left; }
+.pickcard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; background: var(--paper); border-radius: 12px; padding: 14px 16px; }
+.pickcard > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .pickcard p { margin: 0; font-size: 15px; } .pickcard .pk { font: 700 22px var(--display); } .pickcard a { grid-column: 1 / -1; font-weight: 600; color: var(--line); }
+.acard { border: 1px solid var(--rule); border-left: 4px solid var(--line); border-radius: 10px; padding: 12px 16px; background: var(--surface); }
+.acard h4 { font-size: 18px; margin: 0 0 6px; } .acard dl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: 15px; }
+.acard dt { font: 600 11.5px/1.9 var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); } .acard dd { margin: 0; }
+@media (max-width: 880px) { .pickcard { grid-template-columns: 1fr; } .acard dl { grid-template-columns: 1fr; gap: 0; } .acard dd { margin-bottom: 6px; } }
+svg.dg .halo { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; fill: var(--ink); }
