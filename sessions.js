@@ -1,6 +1,6 @@
 // Replayable AI sessions. Each is a realistic exchange with the points to notice marked.
 // who: you | ai | run (terminal output) | note (what to notice). t is HTML, code is plain text.
-window.PATH_SESSIONS = {
+window.PATH_SESSIONS = Object.assign(window.PATH_SESSIONS || {}, {
   'foundations/language': {
     mode: 'Coach', title: 'Learning a language by predicting, not by reading answers',
     goal: 'You are two weeks into Python and want loops and lists to stick. The assistant is set up to make you think first.',
@@ -183,4 +183,4 @@ window.PATH_SESSIONS = {
     ],
     takeaway: 'What gets scored is your thinking out loud: the questions, the measurement, the narrow instructions, the verification. Practise that narration until it is natural.'
   }
-};
+});

@@ -416,3 +416,35 @@ a.next:hover { color: var(--paper); outline: 3px solid var(--signal); }
 @media (prefers-reduced-motion: reduce) { .turn.new { animation: none; } .jtrack i { transition: none; } }
 
 @media (min-width: 881px) { .routemap svg { min-width: 0; } }
+
+/* ---- algorithm and delivery visuals ---- */
+.seg { gap: 6px; } .seg .btn { padding: 5px 11px; font-size: 13.5px; }
+.uses { font-size: 14.5px; color: var(--muted); max-width: 78ch; } .uses .mono { color: var(--ink); }
+svg.dg .bar { fill: color-mix(in srgb, var(--ink) 28%, var(--surface)); }
+svg.dg .bar.cmp { fill: var(--line); } svg.dg .bar.pv { fill: var(--signal); } svg.dg .bar.ok { fill: var(--good); }
+svg.dg .win { fill: none; stroke: var(--line); stroke-width: 3; }
+svg.dg .gc { fill: var(--paper); stroke: var(--rule); stroke-width: 1; cursor: pointer; }
+svg.dg .gc.wall { fill: var(--ink); } svg.dg .gc.seen { fill: color-mix(in srgb, var(--line) 30%, var(--surface)); }
+svg.dg .gc.path { fill: var(--signal); } svg.dg .gc.a, svg.dg .gc.b { fill: var(--line); }
+svg.dg.grid text { fill: var(--surface); pointer-events: none; font-weight: 700; }
+svg.dg .cm { fill: var(--paper); stroke: currentColor; stroke-width: 2; } svg.dg .cm.on { fill: var(--line); stroke: var(--line); }
+svg.dg .box.hum { stroke-width: 2.5; stroke: var(--signal); }
+svg.dg .srv.old { fill: color-mix(in srgb, var(--ink) 16%, var(--surface)); } svg.dg .srv.new { fill: color-mix(in srgb, var(--line) 55%, var(--surface)); }
+svg.dg .srv.idle { fill: none; stroke: currentColor; stroke-dasharray: 4 3; } svg.dg .srv.err { fill: var(--bad); }
+svg.dg rect { transition: fill .2s; }
+.cap .evi { display: block; margin-top: 8px; font-size: 13.5px; color: var(--muted); }
+.dtab { border-collapse: collapse; font: 500 13px var(--mono); min-width: 560px; width: 100%; }
+.dtab th, .dtab td { border: 1px solid var(--rule); padding: 5px 9px; text-align: center; } .dtab td.fin { color: var(--good); font-weight: 700; }
+.kit h5 { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--line); margin: 0 0 6px; }
+.kuses { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.kuses div { background: var(--paper); border-radius: 10px; padding: 9px 12px; font-size: 13.5px; display: flex; flex-direction: column; gap: 2px; } .kuses span { color: var(--muted); }
+.kgrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; }
+.kcode { background: var(--sunk); border-radius: 10px; padding: 11px 13px; font-size: 12.5px; line-height: 1.5; overflow-x: auto; margin: 0; white-space: pre; }
+.ktests { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.ktests li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: center; background: var(--paper); border-radius: 8px; padding: 6px 10px; font-size: 14px; border-left: 4px solid var(--rule); transition: border-color .2s, background .2s; }
+.ktests i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--rule); display: grid; place-items: center; font: 700 11px var(--mono); font-style: normal; }
+.ktests li.ok { border-left-color: var(--good); } .ktests li.ok i { background: var(--good); border-color: var(--good); color: var(--surface); } .ktests li.ok i::before { content: "✓"; }
+.ktests li.no { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--paper)); } .ktests li.no i { background: var(--bad); border-color: var(--bad); color: var(--surface); } .ktests li.no i::before { content: "✕"; }
+@media (max-width: 880px) { .kgrid { grid-template-columns: 1fr; } }
+.kgrid > div, .kit { min-width: 0; } .kit .prompt pre { overflow-wrap: anywhere; }
+.ktests i { line-height: 1; }
