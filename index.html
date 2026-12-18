@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The engineer's route</title>
+<meta name="claude:search" content="An interactive learning path for software engineers in the AI era, laid out as a transit map of stops from learning how to learn through foundations, algorithms, building, architecture, quality, security, AI engineering, product and a capstone. Each stop has lessons, hands-on demos and diagrams, a milestone project, a skills checklist that saves progress, a self-check quiz and resources. Also called a developer roadmap, curriculum or study guide.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <a class="brand" href="#map"><b>The engineer's route</b><span>Learning to build in the AI era</span></a>
+    <div class="overall"><div class="bar"><i id="overall-bar"></i></div><small id="overall-text"></small></div>
+    <nav aria-label="Stops"><ol class="stops" id="stops"></ol></nav>
+    <p class="sync" id="sync">Progress is saved in this browser</p>
+    <p class="rail-foot">Tick a skill only when you can do it with no assistant open.</p>
+  </aside>
+  <main id="view"></main>
+</div>
+<script src="content.js"></script>
+<script src="demos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

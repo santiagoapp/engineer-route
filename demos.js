@@ -1,0 +1,689 @@
+// Interactive demos. Each entry takes (el, ctx) and may return a cleanup function.
+// ctx = { state, save } so a demo can keep a learner's input between visits.
+(function () {
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let uid = 0;
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---- generic step-through diagram -------------------------------------
+  // cfg: { w, h, nodes:[{id,x,y,w,h,label,sub}], edges:[{id,from,to,label}],
+  //        steps:[{title,text,nodes:[],edges:[],show:[],log}] , frames:[{x,y,w,h,label}] }
+  function flow(el, cfg) {
+    const id = 'fl' + (++uid);
+    let i = 0, timer = null;
+    el.innerHTML = `<div class="scroll"><svg class="dg" viewBox="0 0 ${cfg.w} ${cfg.h}" role="img" aria-label="${esc(cfg.label)}"></svg></div>
+      <div class="cap" aria-live="polite"></div>
+      ${cfg.steps.some(s => s.log) ? '<div class="tracelog"></div>' : ''}
+      <div class="ctl"><button class="btn" data-a="prev">Back</button><button class="btn primary" data-a="next">Next step</button>
+      <button class="btn" data-a="play">Play</button><output></output></div>`;
+    const svg = el.querySelector('svg'), cap = el.querySelector('.cap'), out = el.querySelector('output'), log = el.querySelector('.tracelog');
+    const N = Object.fromEntries(cfg.nodes.map(n => [n.id, Object.assign({ w: 110, h: 44 }, n)]));
+    function anchor(a, b) {
+      const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
+      const dx = bx - ax, dy = by - ay;
+      if (Math.abs(dx) * (a.h + b.h) >= Math.abs(dy) * (a.w + b.w)) {
+        return dx > 0 ? [a.x + a.w, ay, b.x - 7, by] : [a.x, ay, b.x + b.w + 7, by];
+      }
+      return dy > 0 ? [ax, a.y + a.h, bx, b.y - 7] : [ax, a.y, bx, b.y + b.h + 7];
+    }
+    function draw() {
+      const s = cfg.steps[i];
+      const vis = n => !s.show || s.show.includes(n);
+      let h = `<defs><marker id="${id}a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="${id}b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="mk-on" d="M0 0L10 5L0 10z"/></marker></defs>`;
+      (cfg.frames || []).forEach(f => {
+        if (f.show && !f.show.includes(i)) return;
+        h += `<rect class="frame" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="10"/><text class="sub" x="${f.x + 10}" y="${f.y + 16}">${esc(f.label)}</text>`;
+      });
+      cfg.edges.forEach(e => {
+        if (!vis(e.from) || !vis(e.to)) return;
+        const on = (s.edges || []).includes(e.id);
+        const [x1, y1, x2, y2] = anchor(N[e.from], N[e.to]);
+        const off = e.off || 0, horiz = Math.abs(x2 - x1) > Math.abs(y2 - y1);
+        const p = horiz ? [x1, y1 + off, x2, y2 + off] : [x1 + off, y1, x2 + off, y2];
+        h += `<line class="edge${on ? ' on' : ''}" x1="${p[0]}" y1="${p[1]}" x2="${p[2]}" y2="${p[3]}" marker-end="url(#${id}${on ? 'b' : 'a'})"/>`;
+        if (e.label) h += `<text class="elabel${on ? ' on' : ''}" text-anchor="${horiz ? 'middle' : 'start'}" x="${(p[0] + p[2]) / 2 + (horiz ? 0 : 6)}" y="${(p[1] + p[3]) / 2 + (horiz ? (off > 0 ? 14 : -6) : 4)}">${esc(e.label)}</text>`;
+      });
+      cfg.nodes.forEach(n0 => {
+        const n = N[n0.id]; if (!vis(n.id)) return;
+        const on = (s.nodes || []).includes(n.id);
+        h += `<rect class="box${on ? ' on' : ''}" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8"/>
+          <text text-anchor="middle" x="${n.x + n.w / 2}" y="${n.y + n.h / 2 + (n.sub ? -2 : 4)}">${esc(n.label)}</text>`;
+        if (n.sub) h += `<text class="sub" text-anchor="middle" x="${n.x + n.w / 2}" y="${n.y + n.h / 2 + 13}">${esc(n.sub)}</text>`;
+      });
+      svg.innerHTML = h;
+      cap.innerHTML = `<b>${esc(s.title)}</b>${s.text}`;
+      out.textContent = `${i + 1} / ${cfg.steps.length}`;
+      if (log) log.innerHTML = cfg.steps.slice(0, i + 1).filter(x => x.log).map(x => `<div>${esc(x.log)}</div>`).join('');
+      el.querySelector('[data-a=prev]').disabled = i === 0;
+      el.querySelector('[data-a=next]').disabled = i === cfg.steps.length - 1;
+    }
+    function stop() { clearInterval(timer); timer = null; el.querySelector('[data-a=play]').textContent = 'Play'; }
+    el.addEventListener('click', e => {
+      const a = e.target.dataset && e.target.dataset.a; if (!a) return;
+      if (a === 'prev') { stop(); i = Math.max(0, i - 1); }
+      if (a === 'next') { stop(); i = Math.min(cfg.steps.length - 1, i + 1); }
+      if (a === 'play') {
+        if (timer) { stop(); return; }
+        if (i === cfg.steps.length - 1) i = 0;
+        e.target.textContent = 'Pause';
+        timer = setInterval(() => { if (i >= cfg.steps.length - 1) { stop(); return; } i++; draw(); }, 2200);
+      }
+      draw();
+    });
+    draw();
+    return stop;
+  }
+
+  const D = {};
+
+  // ---- stage 0 ------------------------------------------------------------
+  D.spacing = el => {
+    let mode = 'spaced';
+    const W = 640, H = 240, L = 44, B = 200, T = 18, R = 620, days = 30;
+    const x = d => L + (R - L) * d / days, y = r => B - (B - T) * r;
+    function curve(reviews) {
+      let pts = [], S = 1.6, last = 0, rv = reviews.slice(), end = 0;
+      for (let d = 0; d <= days; d += 0.25) {
+        if (rv.length && d >= rv[0]) { last = rv.shift(); S *= 2.3; }
+        end = Math.exp(-(d - last) / S);
+        pts.push(`${x(d).toFixed(1)},${y(end).toFixed(1)}`);
+      }
+      return { pts: pts.join(' '), end };
+    }
+    function draw() {
+      const cram = curve([]), sp = curve([1, 4, 10, 21]);
+      const a = mode === 'spaced' ? sp : cram;
+      el.innerHTML = `<div class="hd">Try it: one long session or four short retrievals</div>
+        <div class="ctl"><button class="btn" data-m="cram" aria-pressed="${mode === 'cram'}">Study once, hard</button>
+        <button class="btn" data-m="spaced" aria-pressed="${mode === 'spaced'}">Retrieve on days 1, 4, 10, 21</button></div>
+        <div class="scroll"><svg class="dg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Recall over 30 days for one study session versus four spaced retrievals">
+        <line class="edge" x1="${L}" y1="${B}" x2="${R}" y2="${B}"/><line class="edge" x1="${L}" y1="${T}" x2="${L}" y2="${B}"/>
+        <text class="sub" x="${L - 6}" y="${T + 4}" text-anchor="end">100%</text><text class="sub" x="${L - 6}" y="${B + 4}" text-anchor="end">0</text>
+        ${[0, 10, 20, 30].map(d => `<text class="sub" x="${x(d)}" y="${B + 18}" text-anchor="middle">day ${d}</text>`).join('')}
+        <polyline points="${(mode === 'spaced' ? cram : sp).pts}" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".28"/>
+        <polyline points="${a.pts}" fill="none" stroke="var(--line)" stroke-width="3"/>
+        <circle cx="${x(days)}" cy="${y(a.end)}" r="5" fill="var(--line)"/>
+        <text x="${x(days) - 10}" y="${y(a.end) - 10}" text-anchor="end">${Math.round(a.end * 100)}% left at day 30</text>
+        </svg></div>
+        <figcaption>An illustrative model of the spacing effect, drawn from an exponential forgetting curve where each successful retrieval slows later forgetting. The shape is what the research supports; the exact percentages are not measurements.</figcaption>`;
+    }
+    el.addEventListener('click', e => { if (e.target.dataset.m) { mode = e.target.dataset.m; draw(); } });
+    draw();
+  };
+
+  D.radar = (el, ctx) => {
+    const axes = ctx.axes;
+    const lv = ['Never touched it', 'Know the words', 'Done it with help', 'Do it unaided', 'Could teach it'];
+    const sk = ctx.state.skill;
+    el.innerHTML = `<div class="hd">Where are you today?</div><div class="two"><div class="sliders">${axes.map(a =>
+      `<label for="sk-${a.id}">${esc(a.label)}<output id="sko-${a.id}"></output><input type="range" id="sk-${a.id}" min="0" max="4" step="1" value="${sk[a.id] ?? 1}"></label>`).join('')}</div>
+      <svg class="dg" style="min-width:0" viewBox="0 0 320 300" role="img" aria-label="Radar chart of your self-rated level per area"></svg></div>
+      <div class="verdict" aria-live="polite"></div>
+      <figcaption>Your ratings are saved with your progress. Rate what you can do without an AI assistant open.</figcaption>`;
+    const svg = el.querySelector('svg'), verdict = el.querySelector('.verdict');
+    function draw() {
+      const cx = 160, cy = 150, R = 105, n = axes.length;
+      const pt = (k, v) => { const a = -Math.PI / 2 + k * 2 * Math.PI / n; return [cx + Math.cos(a) * R * v, cy + Math.sin(a) * R * v]; };
+      let h = '';
+      [0.25, 0.5, 0.75, 1].forEach(r => h += `<polygon points="${axes.map((_, k) => pt(k, r).map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="currentColor" opacity=".18"/>`);
+      const vals = axes.map(a => +(document.getElementById('sk-' + a.id).value));
+      axes.forEach((a, k) => {
+        const [lx, ly] = pt(k, 1.17);
+        h += `<line x1="${cx}" y1="${cy}" x2="${pt(k, 1)[0]}" y2="${pt(k, 1)[1]}" stroke="currentColor" opacity=".18"/>
+          <text class="sub" x="${lx}" y="${ly + 4}" text-anchor="middle">${esc(a.short)}</text>`;
+        document.getElementById('sko-' + a.id).textContent = lv[vals[k]];
+      });
+      h += `<polygon points="${vals.map((v, k) => pt(k, Math.max(v, 0.15) / 4).map(z => z.toFixed(1)).join(',')).join(' ')}" fill="var(--signal)" fill-opacity=".22" stroke="var(--signal)" stroke-width="2.5"/>`;
+      svg.innerHTML = h;
+      const first = axes.findIndex((a, k) => vals[k] < 3);
+      verdict.innerHTML = first < 0
+        ? 'You rate yourself unaided everywhere. Go straight to <a href="#capstone">the capstone</a> and prove it with a shipped product.'
+        : `Suggested starting stop: <a href="#${axes[first].id}"><b>${esc(axes[first].label)}</b></a>, the first area you can't yet do unaided. Skim earlier stops, and take their self-checks to confirm.`;
+    }
+    el.addEventListener('input', e => {
+      if (!e.target.id.startsWith('sk-')) return;
+      sk[e.target.id.slice(3)] = +e.target.value; ctx.save(); draw();
+    });
+    draw();
+  };
+
+  // ---- stage 1 ------------------------------------------------------------
+  D.callstack = el => {
+    const steps = [
+      { st: ['fact(4)'], ln: 1, t: 'main calls fact(4). A frame is pushed: it holds n = 4 and where to return to.' },
+      { st: ['fact(4)', 'fact(3)'], ln: 3, t: 'fact(4) can\'t finish until it knows fact(3). It pauses on line 3 and a new frame is pushed.' },
+      { st: ['fact(4)', 'fact(3)', 'fact(2)'], ln: 3, t: 'Same again. Each frame has its own n. Nothing has been multiplied yet.' },
+      { st: ['fact(4)', 'fact(3)', 'fact(2)', 'fact(1)'], ln: 2, t: 'Base case: n is 1, so this call returns 1 without recursing. Without this line the stack grows until it overflows.' },
+      { st: ['fact(4)', 'fact(3)', 'fact(2) → 2 × 1 = 2'], ln: 3, t: 'fact(1) is popped. fact(2) resumes where it paused and returns 2.' },
+      { st: ['fact(4)', 'fact(3) → 3 × 2 = 6'], ln: 3, t: 'fact(2) is popped. fact(3) returns 6.' },
+      { st: ['fact(4) → 4 × 6 = 24'], ln: 3, t: 'fact(3) is popped. fact(4) returns 24 to main and the stack is empty again.' }
+    ];
+    const code = ['function fact(n) {', '  if (n <= 1) return 1;', '  return n * fact(n - 1);', '}'];
+    let i = 0;
+    function draw() {
+      const s = steps[i];
+      el.innerHTML = `<div class="hd">Step through a recursive call</div><div class="stackwrap">
+        <pre>${code.map((c, k) => k === s.ln ? `<b style="color:var(--line)">${esc(c)}   ◀</b>` : esc(c)).join('\n')}</pre>
+        <div><div class="sub mono" style="margin-bottom:6px">call stack (top is running)</div><div class="stack">${s.st.map(f => `<div>${esc(f)}</div>`).join('')}</div></div></div>
+        <div class="cap" aria-live="polite">${esc(s.t)}</div>
+        <div class="ctl"><button class="btn" data-a="p" ${i === 0 ? 'disabled' : ''}>Back</button><button class="btn primary" data-a="n" ${i === steps.length - 1 ? 'disabled' : ''}>Next step</button><output>${i + 1} / ${steps.length}</output></div>
+        <figcaption>Reading a stack trace is reading this picture from the top down: the newest frame first, the caller under it.</figcaption>`;
+    }
+    el.addEventListener('click', e => { const a = e.target.dataset.a; if (a === 'p') i--; if (a === 'n') i++; if (a) draw(); });
+    draw();
+  };
+
+  // ---- stage 2 ------------------------------------------------------------
+  D.bigO = el => {
+    const rows = [
+      ['O(1)', 'hash lookup', n => 0],
+      ['O(log n)', 'binary search', n => Math.log10(Math.max(1, Math.log2(n)))],
+      ['O(n)', 'one pass', n => Math.log10(n)],
+      ['O(n log n)', 'good sort', n => Math.log10(n * Math.max(1, Math.log2(n)))],
+      ['O(n²)', 'nested loops', n => 2 * Math.log10(n)],
+      ['O(2ⁿ)', 'all subsets', n => n * 0.30103]
+    ];
+    const fmtT = l => { // l = log10(seconds)
+      if (l > 17.6) return 'longer than the universe has existed';
+      const s = Math.pow(10, l);
+      if (s < 1e-6) return 'under a microsecond';
+      if (s < 1e-3) return (s * 1e6).toFixed(0) + ' µs';
+      if (s < 1) return (s * 1e3).toFixed(0) + ' ms';
+      if (s < 120) return s.toFixed(1) + ' s';
+      if (s < 7200) return (s / 60).toFixed(0) + ' min';
+      if (s < 172800) return (s / 3600).toFixed(0) + ' hours';
+      if (s < 3.15e7 * 2) return (s / 86400).toFixed(0) + ' days';
+      return Number((s / 3.15e7).toPrecision(2)).toLocaleString('en-US') + ' years';
+    };
+    el.innerHTML = `<div class="hd">Drag n and watch the curves separate</div>
+      <div class="ctl"><label for="bigo-n">Input size n <input type="range" id="bigo-n" min="0" max="60" value="30"></label><output></output></div>
+      <div class="bigo">${rows.map(r => `<div class="r"><b>${r[0]}</b><div class="tr"><i></i></div><span></span></div>`).join('')}</div>
+      <figcaption>Bars use a log scale: each equal step right is 10× more work. Times assume 100 million simple operations per second. At n = 1,000,000, the difference between n log n and n² is the difference between a blink and a few hours.</figcaption>`;
+    const out = el.querySelector('output'), rs = [...el.querySelectorAll('.r')];
+    function draw() {
+      const n = Math.round(Math.pow(10, el.querySelector('input').value / 10));
+      out.textContent = 'n = ' + n.toLocaleString('en-US');
+      rows.forEach((r, k) => {
+        const l = r[2](n);
+        rs[k].querySelector('i').style.width = Math.max(1.5, Math.min(100, l / 18 * 100)) + '%';
+        rs[k].querySelector('span').textContent = r[1] + ' · ' + fmtT(l - 8);
+      });
+    }
+    el.addEventListener('input', draw); draw();
+  };
+
+  D.searchRace = el => {
+    const arr = Array.from({ length: 32 }, (_, k) => k * 3 + 2);
+    let tgt = 27, timer = null;
+    el.innerHTML = `<div class="hd">Click any number to make it the target, then race</div>
+      <div><div class="mono" style="margin-bottom:4px">Linear search: check every cell from the left <output id="sr-lo"></output></div><div class="cells" data-r="lin"></div></div>
+      <div><div class="mono" style="margin-bottom:4px">Binary search: halve the sorted range each time <output id="sr-bo"></output></div><div class="cells" data-r="bin"></div></div>
+      <div class="ctl"><button class="btn primary">Race</button></div>
+      <figcaption>Binary search needs at most 5 or 6 checks for 32 sorted items and about 20 for a million. It only works because the data is sorted, which is the same reason a database index is kept in order.</figcaption>`;
+    const lin = el.querySelector('[data-r=lin]'), bin = el.querySelector('[data-r=bin]');
+    function paint(row, seen, cur, hit) {
+      row.innerHTML = arr.map((v, k) => `<b data-k="${k}" class="${k === tgt ? 'tgt ' : ''}${hit === k ? 'hit' : cur === k ? 'cur' : seen.has(k) ? 'seen' : ''}">${v}</b>`).join('');
+    }
+    function reset() { clearInterval(timer); paint(lin, new Set(), -1, -1); paint(bin, new Set(), -1, -1); el.querySelector('#sr-lo').textContent = ''; el.querySelector('#sr-bo').textContent = ''; }
+    function run() {
+      reset();
+      let li = 0, lo = 0, hi = arr.length - 1, ls = new Set(), bs = new Set(), ld = false, bd = false, lc = 0, bc = 0;
+      const tick = () => {
+        if (!ld) { lc++; if (li === tgt) { ld = true; paint(lin, ls, -1, li); } else { paint(lin, ls, li, -1); ls.add(li); li++; } el.querySelector('#sr-lo').textContent = `· ${lc} checks`; }
+        if (!bd) {
+          bc++; const mid = (lo + hi) >> 1;
+          if (mid === tgt) { bd = true; paint(bin, bs, -1, mid); }
+          else { paint(bin, bs, mid, -1); if (arr[mid] < arr[tgt]) { for (let k = lo; k <= mid; k++) bs.add(k); lo = mid + 1; } else { for (let k = mid; k <= hi; k++) bs.add(k); hi = mid - 1; } }
+          el.querySelector('#sr-bo').textContent = `· ${bc} checks`;
+        }
+        if (ld && bd) clearInterval(timer);
+      };
+      tick(); timer = setInterval(tick, reduced() ? 0 : 380);
+    }
+    el.addEventListener('click', e => {
+      if (e.target.dataset.k) { tgt = +e.target.dataset.k; reset(); }
+      else if (e.target.classList.contains('btn')) run();
+    });
+    reset();
+    return () => clearInterval(timer);
+  };
+
+  D.graphWalk = el => {
+    const C = 17, Rw = 9, S = [4, 1], G = [4, 15];
+    const walls = new Set();
+    [[1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [6, 5], [2, 9], [3, 9], [4, 9], [5, 9], [6, 9], [7, 9], [0, 12], [1, 12], [2, 12], [3, 12], [5, 12], [6, 12], [6, 13]].forEach(([r, c]) => walls.add(r * C + c));
+    let mode = 'bfs', timer = null;
+    el.innerHTML = `<div class="hd">Same maze, two ways to explore it</div>
+      <div class="ctl"><button class="btn" data-m="bfs" aria-pressed="true">Breadth-first (queue)</button><button class="btn" data-m="dfs" aria-pressed="false">Depth-first (stack)</button><button class="btn primary" data-a="run">Explore</button></div>
+      <div class="gridw"></div><div class="cap" aria-live="polite">Green is the start, red is the goal, dark cells are walls.</div>
+      <figcaption>Breadth-first spreads like a ripple and guarantees the shortest path in an unweighted graph. Depth-first follows one corridor to its end before backing up: less memory, no shortest-path guarantee. Dependency resolution, route planning and "people you may know" are all one of these two walks.</figcaption>`;
+    const grid = el.querySelector('.gridw'), cap = el.querySelector('.cap');
+    function paint(vis, path) {
+      let h = '';
+      for (let r = 0; r < Rw; r++) for (let c = 0; c < C; c++) {
+        const k = r * C + c;
+        h += `<i class="${walls.has(k) ? 'w' : r === S[0] && c === S[1] ? 's' : r === G[0] && c === G[1] ? 'g' : path.has(k) ? 'p' : vis.has(k) ? 'v' : ''}"></i>`;
+      }
+      grid.innerHTML = h;
+    }
+    function run() {
+      clearInterval(timer);
+      const start = S[0] * C + S[1], goal = G[0] * C + G[1];
+      const prev = new Map([[start, -1]]), order = [], fr = [start], done = new Set();
+      const dirs = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+      while (fr.length) {
+        const cur = mode === 'bfs' ? fr.shift() : fr.pop();
+        if (mode === 'dfs') { if (done.has(cur)) continue; done.add(cur); }
+        order.push(cur); if (cur === goal) break;
+        const r = (cur / C) | 0, c = cur % C;
+        for (const [dr, dc] of dirs) {
+          const nr = r + dr, nc = c + dc, k = nr * C + nc;
+          if (nr < 0 || nc < 0 || nr >= Rw || nc >= C || walls.has(k)) continue;
+          if (mode === 'bfs') { if (!prev.has(k)) { prev.set(k, cur); fr.push(k); } }
+          else if (!done.has(k)) { prev.set(k, cur); fr.push(k); }
+        }
+      }
+      const path = []; for (let k = goal; k !== -1 && k !== undefined; k = prev.get(k)) path.push(k);
+      let i = 0; const vis = new Set();
+      const fin = () => { paint(new Set(order), new Set(path)); cap.innerHTML = `<b>${mode === 'bfs' ? 'Breadth-first' : 'Depth-first'}</b>Explored ${order.length} cells and found a path of ${path.length - 1} steps${mode === 'bfs' ? ', the shortest possible.' : '. Run breadth-first to compare.'}`; };
+      if (reduced()) { fin(); return; }
+      timer = setInterval(() => { if (i >= order.length) { clearInterval(timer); fin(); return; } vis.add(order[i++]); paint(vis, new Set()); }, 28);
+    }
+    el.addEventListener('click', e => {
+      if (e.target.dataset.m) { mode = e.target.dataset.m; el.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode)); run(); }
+      if (e.target.dataset.a === 'run') run();
+    });
+    paint(new Set(), new Set());
+    return () => clearInterval(timer);
+  };
+
+  D.hashing = el => {
+    const NB = 8, buckets = Array.from({ length: NB }, () => []);
+    const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 100003, 7);
+    ['ana', 'li', 'omar', 'zoe', 'raj'].forEach(k => buckets[hash(k) % NB].push(k));
+    let hot = -1, hotKey = '', msg = 'Five keys are already stored. Add your own, or look one up.';
+    function draw() {
+      const n = buckets.reduce((a, b) => a + b.length, 0);
+      el.querySelector('.buckets').innerHTML = buckets.map((b, k) => `<div class="b${k === hot ? ' on' : ''}"><b>${k}</b><div class="ch">${b.map(x => `<span class="chip${k === hot && x === hotKey ? ' on' : ''}">${esc(x)}</span>`).join('') || '<span class="sub mono" style="color:var(--muted)">empty</span>'}</div></div>`).join('');
+      el.querySelector('.cap').innerHTML = msg;
+      el.querySelector('output').textContent = `${n} keys in ${NB} buckets · load factor ${(n / NB).toFixed(2)}`;
+    }
+    el.innerHTML = `<div class="hd">A hash table in eight buckets</div>
+      <form class="ctl"><label for="hash-key">Key <input type="text" id="hash-key" maxlength="14" value="maya" autocomplete="off"></label>
+      <button class="btn primary" data-a="add">Store</button><button class="btn" data-a="find" type="button">Look up</button><output></output></form>
+      <div class="buckets"></div><div class="cap" aria-live="polite"></div>
+      <figcaption>The hash function turns the key into a number, and the number picks a bucket, so a lookup jumps straight to one short list instead of scanning everything. As the load factor rises, chains get longer and lookups slow down; real tables resize before that happens.</figcaption>`;
+    const inp = el.querySelector('input');
+    function act(kind) {
+      const k = inp.value.trim().toLowerCase(); if (!k) return;
+      const h = hash(k), b = h % NB; hot = b; hotKey = k;
+      const at = buckets[b].indexOf(k);
+      if (kind === 'add') {
+        if (at < 0) buckets[b].push(k);
+        msg = `<b>hash("${esc(k)}") = ${h}</b>${h} mod ${NB} = ${b}, so it goes in bucket ${b}${at >= 0 ? ' (already there)' : buckets[b].length > 1 ? `. That bucket already held ${buckets[b].length - 1}: a collision, resolved by chaining.` : '.'}`;
+      } else {
+        msg = `<b>hash("${esc(k)}") = ${h} → bucket ${b}</b>${at >= 0 ? `Found after comparing ${at + 1} key${at ? 's' : ''}, out of ${buckets.reduce((a, x) => a + x.length, 0)} stored.` : `Not found, after comparing only the ${buckets[b].length} key${buckets[b].length === 1 ? '' : 's'} in that bucket.`}`;
+      }
+      draw();
+    }
+    el.querySelector('form').addEventListener('submit', e => { e.preventDefault(); act('add'); });
+    el.querySelector('[data-a=find]').addEventListener('click', () => act('find'));
+    draw();
+  };
+
+  // ---- stage 3 ------------------------------------------------------------
+  D.requestTrip = el => flow(el, {
+    w: 760, h: 250, label: 'The path of one web request from browser to database and back',
+    nodes: [
+      { id: 'br', x: 10, y: 100, w: 100, label: 'Browser' }, { id: 'dns', x: 150, y: 16, w: 110, label: 'DNS', sub: 'name → IP' },
+      { id: 'cdn', x: 300, y: 100, w: 110, label: 'CDN / edge', sub: 'TLS ends here' }, { id: 'app', x: 460, y: 100, w: 120, label: 'App server', sub: 'your code' },
+      { id: 'cache', x: 630, y: 16, w: 110, label: 'Cache', sub: 'memory' }, { id: 'db', x: 630, y: 180, w: 110, label: 'Database', sub: 'disk' }
+    ],
+    edges: [
+      { id: 'e1', from: 'br', to: 'dns', label: 'lookup' }, { id: 'e2', from: 'br', to: 'cdn', label: 'TCP + TLS, then HTTP', off: -8 }, { id: 'e3', from: 'cdn', to: 'app', label: 'forward', off: -8 },
+      { id: 'e4', from: 'app', to: 'cache', label: 'get' }, { id: 'e5', from: 'app', to: 'db', label: 'SQL' },
+      { id: 'e6', from: 'app', to: 'cdn', label: 'response', off: 8 }, { id: 'e7', from: 'cdn', to: 'br', label: 'HTML / JSON', off: 8 }
+    ],
+    steps: [
+      { title: '1. You press Enter', text: 'The browser parses the URL into a scheme (https), a host name and a path. Everything after this is about turning that name into bytes on a screen.', nodes: ['br'] },
+      { title: '2. DNS: find the address', text: 'A resolver turns the host name into an IP address, usually from a cache. A slow or wrong DNS answer breaks the site before your code ever runs.', nodes: ['br', 'dns'], edges: ['e1'] },
+      { title: '3. Connect and encrypt', text: 'TCP sets up a reliable ordered stream; TLS proves the server\'s identity and encrypts it. These handshakes cost round trips, which is why connections are reused.', nodes: ['br', 'cdn'], edges: ['e2'] },
+      { title: '4. The HTTP request', text: 'A method (GET, POST), a path, headers and maybe a body. HTTP is stateless: the server knows who you are only from what this request carries, such as a cookie or token.', nodes: ['cdn', 'app'], edges: ['e2', 'e3'] },
+      { title: '5. Your code runs', text: 'Routing picks a handler. It authenticates, validates input, then asks for data. A cache answers from memory in under a millisecond when it can.', nodes: ['app', 'cache'], edges: ['e4'] },
+      { title: '6. The database does the hard part', text: 'On a cache miss the query goes to the database, which uses an index to avoid reading every row. Most slow pages are slow here.', nodes: ['app', 'db'], edges: ['e5'] },
+      { title: '7. Response and render', text: 'A status code, headers and a body travel back. The browser parses, fetches more assets, runs JavaScript and paints. Users feel the total, not any one hop.', nodes: ['app', 'cdn', 'br'], edges: ['e6', 'e7'] }
+    ]
+  });
+
+  D.indexScan = el => {
+    let key = 42, timer = null;
+    const leaves = Array.from({ length: 16 }, (_, k) => [k * 4 + 1, k * 4 + 4]);
+    el.innerHTML = `<div class="hd">Find one row among 64, stored four to a disk page</div>
+      <div class="ctl"><label for="ix-key">Look for id <input type="range" id="ix-key" min="1" max="64" value="42"></label><output></output>
+      <button class="btn" data-a="scan">Full table scan</button><button class="btn primary" data-a="idx">Use the index</button></div>
+      <div class="tree"><div class="lv" data-l="0" style="grid-template-columns:1fr;max-width:200px"></div><div class="lv" data-l="1" style="grid-template-columns:repeat(4,1fr)"></div><div class="lv" data-l="2" style="grid-template-columns:repeat(16,1fr)"></div></div>
+      <div class="cap" aria-live="polite">The top two rows are the index (a B-tree). The bottom row is the table's 16 data pages.</div>
+      <figcaption>Each box is a page the database must read. A scan reads pages until it finds the row; the B-tree reads one page per level. With 64 rows that is 3 reads versus up to 16. With 100 million rows it is about 4 reads versus millions, which is why a missing index is the most common cause of a slow query.</figcaption>`;
+    const out = el.querySelector('output'), cap = el.querySelector('.cap');
+    function paint(on, hit) {
+      el.querySelector('[data-l="0"]').innerHTML = `<div class="nd${on.has('r') ? ' on' : ''}">root: 17 | 33 | 49</div>`;
+      el.querySelector('[data-l="1"]').innerHTML = [0, 1, 2, 3].map(k => `<div class="nd${on.has('i' + k) ? ' on' : ''}">${k * 16 + 1}–${k * 16 + 16}</div>`).join('');
+      el.querySelector('[data-l="2"]').innerHTML = leaves.map((l, k) => `<div class="nd${hit === k ? ' hit' : on.has('l' + k) ? ' on' : ''}">${l[0]}<br>${l[1]}</div>`).join('');
+      out.textContent = 'id = ' + key;
+    }
+    function run(kind) {
+      clearInterval(timer);
+      const leaf = (key - 1) >> 2, seq = kind === 'idx' ? ['r', 'i' + ((key - 1) >> 4), 'l' + leaf] : Array.from({ length: leaf + 1 }, (_, k) => 'l' + k);
+      const on = new Set(); let i = 0;
+      const fin = () => { seq.forEach(s => on.add(s)); paint(on, leaf); cap.innerHTML = `<b>${kind === 'idx' ? 'Index lookup' : 'Full scan'}: ${seq.length} page read${seq.length > 1 ? 's' : ''}</b>${kind === 'idx' ? 'Root, one branch, one leaf. The cost grows with the height of the tree, not the size of the table.' : 'Every page before the match was read and thrown away. Double the table and you double the work.'}`; };
+      if (reduced()) { fin(); return; }
+      timer = setInterval(() => { if (i >= seq.length) { clearInterval(timer); fin(); return; } on.add(seq[i++]); paint(on, -1); }, kind === 'idx' ? 480 : 150);
+    }
+    el.addEventListener('input', e => { key = +e.target.value; clearInterval(timer); paint(new Set(), -1); });
+    el.addEventListener('click', e => { if (e.target.dataset.a) run(e.target.dataset.a); });
+    paint(new Set(), -1);
+    return () => clearInterval(timer);
+  };
+
+  // ---- stage 4 ------------------------------------------------------------
+  D.archStyles = el => {
+    const mods = ['Orders', 'Billing', 'Catalog', 'Users'];
+    const info = {
+      mono: ['Big ball of mud', 'One deployable, one database, and any code may call any other code. Fast to start. It gets slow to change because every edit can break something far away. The problem is the missing boundaries, not the single deployable.'],
+      modular: ['Modular monolith', 'Still one deployable and one database server, but each module owns its tables and is reached only through its public interface. You get clear boundaries with in-process calls, one deploy and ordinary transactions. This is the sensible default for a new product.'],
+      micro: ['Microservices', 'Each service deploys alone and owns its data. Teams ship independently and parts scale separately. In exchange every call can fail or be slow, data consistency becomes your job, and you need tracing and automation to see what is happening. Worth it when team or scaling pressure is measured, not predicted.']
+    };
+    let m = 'modular';
+    function svg() {
+      const x = k => 60 + k * 165;
+      let h = `<defs><marker id="asm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0 0L10 5L0 10z"/></marker></defs>`;
+      if (m !== 'micro') {
+        h += `<rect class="frame" x="30" y="20" width="700" height="${m === 'mono' ? 130 : 130}" rx="12"/><text class="sub" x="42" y="38">one deployable process</text>`;
+        mods.forEach((n, k) => h += `<rect class="box${m === 'modular' ? ' on' : ''}" x="${x(k)}" y="62" width="125" height="50" rx="8"/><text x="${x(k) + 62}" y="91" text-anchor="middle">${n}</text>`);
+        if (m === 'mono') {
+          [[0, 1], [1, 2], [2, 3]].forEach(([a, b]) => h += `<line class="edge" x1="${x(a) + 125}" y1="78" x2="${x(b) - 6}" y2="78" marker-end="url(#asm)"/><line class="edge" x1="${x(b)}" y1="98" x2="${x(a) + 131}" y2="98" marker-end="url(#asm)"/>`);
+          h += `<path class="edge" d="M${x(0) + 62} 62 C ${x(0) + 62} 34, ${x(2) + 62} 34, ${x(2) + 62} 56" marker-end="url(#asm)"/><path class="edge" d="M${x(3) + 62} 112 C ${x(3) + 62} 142, ${x(1) + 62} 142, ${x(1) + 62} 118" marker-end="url(#asm)"/>`;
+          h += `<text class="sub" x="380" y="170" text-anchor="middle">everything reads and writes every table</text>`;
+        } else {
+          [[0, 1], [1, 3], [0, 2]].forEach(([a, b], q) => q < 2 ? h += `<line class="edge" x1="${x(a) + 125}" y1="87" x2="${x(b) - 6}" y2="87" marker-end="url(#asm)"/>` : h += `<path class="edge" d="M${x(a) + 62} 62 C ${x(a) + 62} 40, ${x(b) + 62} 40, ${x(b) + 62} 56" marker-end="url(#asm)"/>`);
+          h += `<text class="sub" x="380" y="170" text-anchor="middle">calls go through public interfaces only; each module owns its schema</text>`;
+        }
+        h += `<rect class="box" x="230" y="190" width="300" height="40" rx="8"/><text x="380" y="214" text-anchor="middle">${m === 'mono' ? 'one shared database' : 'one database · orders.* · billing.* · catalog.* · users.*'}</text>`;
+        mods.forEach((_, k) => h += `<line class="edge" x1="${x(k) + 62}" y1="112" x2="${330 + k * 34}" y2="184" marker-end="url(#asm)"/>`);
+      } else {
+        mods.forEach((n, k) => {
+          h += `<rect class="frame" x="${x(k) - 12}" y="20" width="149" height="210" rx="12"/><rect class="box on" x="${x(k)}" y="42" width="125" height="50" rx="8"/><text x="${x(k) + 62}" y="71" text-anchor="middle">${n}</text>
+            <rect class="box" x="${x(k) + 12}" y="170" width="100" height="40" rx="8"/><text x="${x(k) + 62}" y="194" text-anchor="middle">own DB</text>
+            <line class="edge" x1="${x(k) + 62}" y1="92" x2="${x(k) + 62}" y2="164" marker-end="url(#asm)"/>`;
+          if (k < 3) h += `<line class="edge on" x1="${x(k) + 125}" y1="67" x2="${x(k + 1) - 6}" y2="67" marker-end="url(#asm)"/><text class="elabel on" x="${x(k) + 145}" y="58" text-anchor="middle">net</text>`;
+        });
+        h += `<text class="sub" x="380" y="250" text-anchor="middle">every arrow between services is a network call that can time out</text>`;
+      }
+      return h;
+    }
+    function draw() {
+      el.innerHTML = `<div class="hd">Three ways to arrange the same four modules</div>
+        <div class="ctl">${[['mono', 'No boundaries'], ['modular', 'Modular monolith'], ['micro', 'Microservices']].map(([k, l]) => `<button class="btn" data-m="${k}" aria-pressed="${k === m}">${l}</button>`).join('')}</div>
+        <div class="scroll"><svg class="dg" viewBox="0 0 760 262" role="img" aria-label="${esc(info[m][0])} architecture diagram">${svg()}</svg></div>
+        <div class="cap" aria-live="polite"><b>${info[m][0]}</b>${info[m][1]}</div>
+        <figcaption>What changes between the three is where the boundaries are and what crosses them: a function call, an interface, or the network.</figcaption>`;
+    }
+    el.addEventListener('click', e => { if (e.target.dataset.m) { m = e.target.dataset.m; draw(); } });
+    draw();
+  };
+
+  D.scaleUp = el => flow(el, {
+    w: 760, h: 300, label: 'A system growing from one server to a scaled architecture, one bottleneck at a time',
+    nodes: [
+      { id: 'u', x: 10, y: 120, w: 80, label: 'Users' }, { id: 'cdn', x: 120, y: 20, w: 100, label: 'CDN', sub: 'static files' },
+      { id: 'lb', x: 130, y: 120, w: 100, label: 'Load balancer' }, { id: 'a1', x: 280, y: 80, w: 100, label: 'App 1' }, { id: 'a2', x: 280, y: 160, w: 100, label: 'App 2' },
+      { id: 'c', x: 440, y: 20, w: 100, label: 'Cache' }, { id: 'db', x: 440, y: 120, w: 110, label: 'Primary DB', sub: 'writes' },
+      { id: 'rr', x: 620, y: 120, w: 120, label: 'Read replicas', sub: 'reads' }, { id: 'q', x: 440, y: 230, w: 100, label: 'Queue' }, { id: 'w', x: 620, y: 230, w: 120, label: 'Workers', sub: 'email, reports' }
+    ],
+    edges: [
+      { id: 'u-a1', from: 'u', to: 'a1' }, { id: 'u-lb', from: 'u', to: 'lb' }, { id: 'u-cdn', from: 'u', to: 'cdn' }, { id: 'lb-a1', from: 'lb', to: 'a1' }, { id: 'lb-a2', from: 'lb', to: 'a2' },
+      { id: 'a1-db', from: 'a1', to: 'db' }, { id: 'a2-db', from: 'a2', to: 'db' }, { id: 'a1-c', from: 'a1', to: 'c' }, { id: 'db-rr', from: 'db', to: 'rr', label: 'replicate' },
+      { id: 'a2-q', from: 'a2', to: 'q', label: 'enqueue' }, { id: 'q-w', from: 'q', to: 'w' }
+    ],
+    steps: [
+      { title: '1. One server', text: 'App and database on one machine. This serves more users than most people expect, and it is the right place to start: nothing to coordinate, nothing to keep consistent.', show: ['u', 'a1'], nodes: ['a1'], edges: ['u-a1'] },
+      { title: '2. Split out the database', text: '<i>Pressure:</i> app and database fight for the same CPU and memory. <i>Move:</i> give the database its own machine. <i>New cost:</i> every query now crosses a network.', show: ['u', 'a1', 'db'], nodes: ['db'], edges: ['a1-db'] },
+      { title: '3. Load balancer and a second app server', text: '<i>Pressure:</i> one app server is a single point of failure. <i>Move:</i> run several behind a load balancer. <i>New cost:</i> servers must be stateless, so sessions move out of process memory.', show: ['u', 'lb', 'a1', 'a2', 'db'], nodes: ['lb', 'a2'], edges: ['u-lb', 'lb-a1', 'lb-a2'] },
+      { title: '4. Cache the hot reads', text: '<i>Pressure:</i> the same expensive queries run thousands of times. <i>Move:</i> keep results in memory. <i>New cost:</i> stale data, and deciding when to invalidate, which is one of the hard problems.', show: ['u', 'lb', 'a1', 'a2', 'db', 'c'], nodes: ['c'], edges: ['a1-c'] },
+      { title: '5. Read replicas', text: '<i>Pressure:</i> reads outnumber writes and the primary is saturated. <i>Move:</i> copy data to replicas and read from them. <i>New cost:</i> replication lag, so a user may not see their own write for a moment.', show: ['u', 'lb', 'a1', 'a2', 'db', 'c', 'rr'], nodes: ['rr'], edges: ['db-rr'] },
+      { title: '6. Queue the slow work', text: '<i>Pressure:</i> requests wait on email, exports or model calls. <i>Move:</i> enqueue the job and answer now; workers finish it later. <i>New cost:</i> jobs can run twice, so handlers must be idempotent.', show: ['u', 'lb', 'a1', 'a2', 'db', 'c', 'rr', 'q', 'w'], nodes: ['q', 'w'], edges: ['a2-q', 'q-w'] },
+      { title: '7. CDN at the edge', text: '<i>Pressure:</i> far-away users wait on images and scripts. <i>Move:</i> serve static files from locations near them. Each step so far removed one measured bottleneck and added one trade-off; that pairing is the whole skill of system design.', nodes: ['cdn'], edges: ['u-cdn'] }
+    ]
+  });
+
+  // ---- stage 5 ------------------------------------------------------------
+  D.pipeline = el => {
+    const stages = ['Commit', 'Lint + types', 'Unit tests', 'Integration', 'Deploy 5%', 'Production'];
+    let timer = null;
+    el.innerHTML = `<div class="hd">Send a commit down the pipeline</div>
+      <div class="ctl"><label for="pl-bug"><input type="checkbox" id="pl-bug" checked> This commit has a bug</label>
+      <label for="pl-tests"><input type="checkbox" id="pl-tests" checked> Pipeline runs automated tests</label><button class="btn primary">Push</button></div>
+      <div class="scroll"><div class="pipe">${stages.map(s => `<div>${s}</div>`).join('')}</div></div>
+      <div class="cap" aria-live="polite">Push the commit, then switch the tests off and push again.</div>
+      <figcaption>The pipeline is where a mistake is cheapest to catch. With AI writing more of the code, this automated check is what lets you accept changes quickly without accepting their bugs.</figcaption>`;
+    const cells = [...el.querySelectorAll('.pipe div')], cap = el.querySelector('.cap');
+    function run() {
+      clearInterval(timer);
+      const bug = el.querySelector('#pl-bug').checked, tests = el.querySelector('#pl-tests').checked;
+      cells.forEach(c => c.className = ''); let i = 0;
+      const step = () => {
+        if (i > 0) cells[i - 1].className = 'ok';
+        if (i >= cells.length) { clearInterval(timer);
+          cap.innerHTML = bug ? '<b>The bug is in production</b>Nothing checked it on the way. Users find it, it becomes an incident, and your change fail rate and recovery time both get worse. Review alone did not scale to the volume of changes.' : '<b>Live in minutes</b>Small change, every gate green, released to 5% first and then everyone. This is what high deployment frequency with low change fail rate looks like.';
+          if (bug) cells[cells.length - 1].className = 'fail'; return; }
+        const skip = !tests && (i === 2 || i === 3);
+        if (bug && tests && i === 2) { cells[i].className = 'fail'; clearInterval(timer); cap.innerHTML = '<b>Stopped at unit tests</b>A failing test caught it about two minutes after the push. Nobody was paged and no user saw it. The author fixes it while the context is still in their head.'; return; }
+        cells[i].className = skip ? '' : 'run'; if (skip) cells[i].style.opacity = .35; else cells[i].style.opacity = 1;
+        i++;
+      };
+      cells.forEach(c => c.style.opacity = 1);
+      if (reduced()) { while (timer !== 0 && i <= cells.length) { const before = i; step(); if (i === before) break; } return; }
+      step(); timer = setInterval(step, 520);
+    }
+    el.querySelector('.btn').addEventListener('click', run);
+    return () => clearInterval(timer);
+  };
+
+  // ---- stage 6 ------------------------------------------------------------
+  D.tokens = el => {
+    el.innerHTML = `<div class="hd">Type anything and see roughly what a model reads</div>
+      <label for="tok-in" class="src">Your text</label><textarea id="tok-in">The deployment failed because the migration wasn't idempotent.</textarea>
+      <div class="toks"></div><div class="stats"></div>
+      <figcaption>An approximation for intuition: real tokenizers use learned sub-word pieces and differ between models. The durable facts are that models read and bill by tokens, common words are one token while rare words split into several, and English averages about four characters per token.</figcaption>`;
+    const ta = el.querySelector('textarea'), toks = el.querySelector('.toks'), stats = el.querySelector('.stats');
+    function draw() {
+      const parts = ta.value.match(/\s?[A-Za-zÀ-ÿ]+|\s?\d+|\s?[^\sA-Za-zÀ-ÿ\d]/g) || [];
+      const out = [];
+      parts.forEach(p => { const w = p.trim(); if (w.length > 7 && /[A-Za-z]/.test(w)) { const lead = p.length - w.length; out.push(p.slice(0, lead + 4)); for (let k = 4; k < w.length; k += 4) out.push(w.slice(k, k + 4)); } else out.push(p); });
+      toks.innerHTML = out.map(t => `<span>${esc(t)}</span>`).join('');
+      const n = out.length, ch = ta.value.length;
+      stats.innerHTML = `<div><b>${ch}</b><small>characters</small></div><div><b>≈ ${n}</b><small>tokens</small></div><div><b>${n ? (ch / n).toFixed(1) : '0'}</b><small>characters per token</small></div><div><b>≈ ${Math.round(1e6 / Math.max(n, 1)).toLocaleString('en-US')}</b><small>copies of this fit in a 1M-token context</small></div>`;
+    }
+    ta.addEventListener('input', draw); draw();
+  };
+
+  D.agentLoop = el => flow(el, {
+    w: 760, h: 230, label: 'The agent loop: the model chooses a tool, the harness runs it, the result is appended to context, repeat',
+    nodes: [
+      { id: 'ctx', x: 20, y: 90, w: 150, h: 50, label: 'Context window', sub: 'goal + history' }, { id: 'm', x: 240, y: 90, w: 120, h: 50, label: 'Model', sub: 'decides next step' },
+      { id: 't', x: 440, y: 20, w: 130, h: 50, label: 'Tool call', sub: 'run, read, edit' }, { id: 'r', x: 440, y: 160, w: 130, h: 50, label: 'Tool result', sub: 'output, errors' },
+      { id: 'done', x: 630, y: 90, w: 110, h: 50, label: 'Final answer', sub: 'no more calls' }
+    ],
+    edges: [
+      { id: 'c-m', from: 'ctx', to: 'm', label: 'reads all' }, { id: 'm-t', from: 'm', to: 't', label: 'requests' }, { id: 't-r', from: 't', to: 'r', label: 'harness runs it' },
+      { id: 'r-c', from: 'r', to: 'ctx', label: 'appended' }, { id: 'm-d', from: 'm', to: 'done', label: 'stops' }
+    ],
+    steps: [
+      { title: 'Goal goes into context', text: 'You ask: "the cart total test is failing, fix it". The model sees only what is in its context window: your message, project instructions and tool descriptions.', nodes: ['ctx'], log: 'user: the cart total test is failing, fix it' },
+      { title: 'The model picks an action', text: 'It doesn\'t guess at a fix. It asks to run the tests, because the failure message is information it can\'t see yet.', nodes: ['m', 't'], edges: ['c-m', 'm-t'], log: 'model → tool: run `npm test`' },
+      { title: 'The harness runs it; the result returns', text: 'The model never runs anything itself. The program around it executes the tool and appends the output to the context.', nodes: ['r', 'ctx'], edges: ['t-r', 'r-c'], log: 'result: 1 failed: cart.total expected 30, got 27' },
+      { title: 'Read, then edit', text: 'With the new information, it reads <code>cart.js</code>, finds the discount applied twice, and requests an edit. Each turn is the same loop.', nodes: ['m', 't'], edges: ['c-m', 'm-t'], log: 'model → tool: read cart.js · edit line 14' },
+      { title: 'Verify with the same check', text: 'It reruns the tests. A check the agent can run itself is what turns "looks plausible" into "passes". Without one, you are the test suite.', nodes: ['t', 'r', 'ctx'], edges: ['t-r', 'r-c'], log: 'result: 12 passed, 0 failed' },
+      { title: 'Stop', text: 'No further tool calls: the loop ends with a summary. Note what grew the whole time: the context. Long sessions fill it, cost more and drift, which is why context is the resource you manage.', nodes: ['m', 'done'], edges: ['c-m', 'm-d'], log: 'model: fixed. The discount was applied twice in total()' }
+    ]
+  });
+
+  D.ragFlow = el => flow(el, {
+    w: 760, h: 240, label: 'Retrieval-augmented generation: index documents once, then retrieve relevant chunks for each question',
+    frames: [{ x: 8, y: 8, w: 744, h: 92, label: 'once, ahead of time: indexing' }, { x: 8, y: 122, w: 744, h: 110, label: 'on every question' }],
+    nodes: [
+      { id: 'docs', x: 30, y: 36, w: 110, label: 'Documents' }, { id: 'chunk', x: 200, y: 36, w: 110, label: 'Chunks' }, { id: 'emb', x: 370, y: 36, w: 130, label: 'Embedding model' }, { id: 'vs', x: 580, y: 36, w: 140, label: 'Vector index' },
+      { id: 'q', x: 30, y: 160, w: 110, label: 'Question' }, { id: 'ret', x: 200, y: 160, w: 130, label: 'Retrieve top k', sub: '+ keyword, rerank' }, { id: 'p', x: 400, y: 160, w: 130, label: 'Prompt', sub: 'question + chunks' }, { id: 'llm', x: 600, y: 160, w: 120, label: 'Model', sub: 'cites sources' }
+    ],
+    edges: [
+      { id: 'd-c', from: 'docs', to: 'chunk', label: 'split' }, { id: 'c-e', from: 'chunk', to: 'emb' }, { id: 'e-v', from: 'emb', to: 'vs', label: 'vectors' },
+      { id: 'q-r', from: 'q', to: 'ret' }, { id: 'v-r', from: 'vs', to: 'ret', label: 'nearest' }, { id: 'r-p', from: 'ret', to: 'p' }, { id: 'p-l', from: 'p', to: 'llm' }
+    ],
+    steps: [
+      { title: 'The problem', text: 'A model knows only its training data and what is in its context. Your company\'s docs are in neither, and they are too large or too fresh to paste in whole.', nodes: ['docs', 'q'] },
+      { title: 'Index: split and embed', text: 'Documents are cut into chunks. An embedding model turns each chunk into a vector, a list of numbers where similar meanings land close together.', nodes: ['chunk', 'emb', 'vs'], edges: ['d-c', 'c-e', 'e-v'] },
+      { title: 'Retrieve', text: 'The question is embedded the same way and the nearest chunks are fetched. Combining this with keyword search and a reranking step is a common way to improve what comes back.', nodes: ['q', 'ret', 'vs'], edges: ['q-r', 'v-r'] },
+      { title: 'Augment the prompt', text: 'The retrieved chunks are placed in the prompt with the question and an instruction to answer only from them and to cite which chunk supports each claim.', nodes: ['ret', 'p'], edges: ['r-p'] },
+      { title: 'Generate, then evaluate both halves', text: 'When an answer is wrong, find out which half failed: did retrieval miss the right chunk, or did the model misuse a good one? They have different fixes, so measure them separately.', nodes: ['p', 'llm'], edges: ['p-l'] }
+    ]
+  });
+
+  D.trifecta = el => {
+    const parts = [['data', 'Access to private data', 'your files, inbox, database'], ['untrusted', 'Exposure to untrusted content', 'web pages, emails, issues, PDFs'], ['out', 'A way to send data out', 'HTTP requests, email, posting']];
+    const on = { data: true, untrusted: true, out: false };
+    function draw() {
+      const all = parts.every(p => on[p[0]]), c = [[150, 95], [105, 170], [195, 170]];
+      el.innerHTML = `<div class="hd">Give an agent capabilities and watch the risk</div><div class="two"><div class="ctl" style="flex-direction:column;align-items:stretch">${parts.map(p =>
+        `<button class="btn" data-k="${p[0]}" aria-pressed="${on[p[0]]}" style="text-align:left">${p[1]}<br><span style="font-weight:400;font-size:12.5px">${p[2]}</span></button>`).join('')}</div>
+        <svg class="dg" style="min-width:0" viewBox="0 0 300 260" role="img" aria-label="Three overlapping circles for private data, untrusted content and external communication">
+        ${parts.map((p, k) => `<circle cx="${c[k][0]}" cy="${c[k][1]}" r="68" fill="${on[p[0]] ? (all ? 'var(--bad)' : 'var(--line)') : 'none'}" fill-opacity=".2" stroke="${on[p[0]] ? (all ? 'var(--bad)' : 'var(--line)') : 'currentColor'}" stroke-width="2" ${on[p[0]] ? '' : 'stroke-dasharray="4 4" opacity=".5"'}/>`).join('')}
+        <text x="150" y="60" text-anchor="middle">private data</text><text x="62" y="215" text-anchor="middle">untrusted</text><text x="238" y="215" text-anchor="middle">send out</text>
+        ${all ? '<text x="150" y="152" text-anchor="middle" style="font-weight:700;fill:var(--bad)">exfiltration</text>' : ''}</svg></div>
+        <div class="verdict${all ? ' danger' : ''}" aria-live="polite">${all ? '<b>All three together: the lethal trifecta.</b> Text hidden in a web page or email can instruct the agent to read your private data and send it away. No prompt wording reliably prevents this. Remove one capability, or put a human approval on the action that sends data out.' : `<b>${parts.filter(p => on[p[0]]).length} of 3.</b> An injected instruction can still mislead the agent, but it can't both reach private data and ship it out. This is the design goal: never give one agent session all three without a mechanical control.`}</div>
+        <figcaption>The "lethal trifecta" is Simon Willison's name for this combination. Models can't reliably tell instructions from data, so the defence is in what the agent is permitted to do.</figcaption>`;
+    }
+    el.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { on[b.dataset.k] = !on[b.dataset.k]; draw(); } });
+    draw();
+  };
+
+  // ---- stage 7 ------------------------------------------------------------
+  D.rice = el => {
+    const rows = [['Team invites', 800, 2, 80, 3], ['Dark mode', 2500, 0.5, 90, 2], ['AI summary of each ticket', 1200, 2, 50, 6], ['Fix slow search', 3000, 1, 100, 1]];
+    el.innerHTML = `<div class="hd">Score four candidate features. Edit any number.</div><div class="scroll"><table>
+      <tr><th>Idea</th><th>Reach<br>users / quarter</th><th>Impact<br>0.25 to 3</th><th>Confidence<br>%</th><th>Effort<br>person-weeks</th><th>Score</th></tr>
+      ${rows.map((r, k) => `<tr><td>${r[0]}</td>${[1, 2, 3, 4].map(c => `<td><input type="number" id="rice-${k}-${c}" aria-label="${r[0]} ${['', 'reach', 'impact', 'confidence', 'effort'][c]}" value="${r[c]}" min="0" step="any"></td>`).join('')}<td class="score"></td></tr>`).join('')}</table></div>
+      <div class="cap" aria-live="polite"></div>
+      <figcaption>RICE = Reach × Impact × Confidence ÷ Effort. The arithmetic is trivial; the value is that it forces you to write down an estimate of who benefits and how sure you are. Notice how the exciting AI feature ranks once you admit 50% confidence and six weeks of effort.</figcaption>`;
+    const cap = el.querySelector('.cap'), cells = [...el.querySelectorAll('.score')];
+    function draw() {
+      const sc = rows.map((r, k) => { const v = c => +el.querySelector(`#rice-${k}-${c}`).value || 0; return v(4) > 0 ? v(1) * v(2) * v(3) / 100 / v(4) : 0; });
+      sc.forEach((s, k) => cells[k].textContent = Math.round(s).toLocaleString('en-US'));
+      const order = sc.map((s, k) => [s, rows[k][0]]).sort((a, b) => b[0] - a[0]);
+      cap.innerHTML = `<b>Build first: ${esc(order[0][1])}</b>Then ${order.slice(1).map(o => esc(o[1])).join(', then ')}. Treat the ranking as the start of a conversation about the estimates, not as the decision.`;
+    }
+    el.addEventListener('input', draw); draw();
+  };
+
+  D.unitEcon = el => {
+    const f = [['price', 'Price per user per month', 5, 100, 1, 30, '$'], ['ai', 'AI inference cost per user per month', 0, 60, 1, 4, '$'], ['cogs', 'Hosting and support per user per month', 0, 20, 1, 3, '$'], ['churn', 'Monthly churn', 1, 15, 0.5, 4, '%'], ['cac', 'Cost to acquire one customer', 20, 800, 10, 240, '$']];
+    el.innerHTML = `<div class="hd">Is this product a business? Move the sliders.</div>
+      <div class="sliders">${f.map(x => `<label for="ue-${x[0]}">${x[1]}<output></output><input type="range" id="ue-${x[0]}" min="${x[2]}" max="${x[3]}" step="${x[4]}" value="${x[5]}"></label>`).join('')}</div>
+      <div class="stats"></div><div class="verdict" aria-live="polite"></div>
+      <figcaption>Gross margin = (price − cost to serve) ÷ price. Lifetime value = monthly gross profit ÷ monthly churn. Classic software costs almost nothing per extra user; an AI feature has a real cost on every request. Drag inference cost up to see why model choice, caching and usage limits are business decisions.</figcaption>`;
+    const stats = el.querySelector('.stats'), verdict = el.querySelector('.verdict');
+    function draw() {
+      const v = {}; f.forEach(x => { const i = el.querySelector('#ue-' + x[0]); v[x[0]] = +i.value; i.previousElementSibling.textContent = x[6] === '$' ? '$' + i.value : i.value + '%'; });
+      const gp = v.price - v.ai - v.cogs, gm = gp / v.price * 100, ltv = gp / (v.churn / 100), ratio = ltv / v.cac, pay = gp > 0 ? v.cac / gp : Infinity;
+      const cls = (ok, mid) => ok ? 'fine' : mid ? '' : 'warn';
+      stats.innerHTML = `<div class="${cls(gm >= 70, gm >= 50)}"><b>${gm.toFixed(0)}%</b><small>gross margin</small></div><div><b>$${Math.round(Math.max(ltv, 0)).toLocaleString('en-US')}</b><small>lifetime value</small></div>
+        <div class="${cls(ratio >= 3, ratio >= 1)}"><b>${ratio > 0 ? ratio.toFixed(1) : '0'} : 1</b><small>LTV to CAC</small></div><div class="${cls(pay <= 12, pay <= 24)}"><b>${isFinite(pay) ? pay.toFixed(0) + ' mo' : 'never'}</b><small>CAC payback</small></div>`;
+      const bad = gp <= 0 ? 'Every user loses money each month. Growth makes it worse.' : ratio < 1 ? 'You pay more to win a customer than they will ever return.' : ratio < 3 ? 'It works, but thinly. A common rule of thumb looks for lifetime value of at least three times acquisition cost.' : '';
+      verdict.className = 'verdict' + (bad && ratio < 1 || gp <= 0 ? ' danger' : '');
+      verdict.innerHTML = bad || 'Healthy on these assumptions: each customer returns several times what it cost to win them. Now ask which assumption you are least sure of.';
+    }
+    el.addEventListener('input', draw); draw();
+  };
+
+  // ---- security -----------------------------------------------------------
+  D.sqli = el => {
+    el.innerHTML = `<div class="hd">Type into the login form the way an attacker would</div>
+      <div class="ctl"><label for="sqli-in">Email field <input type="text" id="sqli-in" value="ana@example.com" style="min-width:min(300px,70vw)" autocomplete="off" spellcheck="false"></label>
+      <button class="btn" data-v="' OR '1'='1' --">Try: ' OR '1'='1' --</button><button class="btn" data-v="ana@example.com">Reset</button></div>
+      <div><div class="mono src">Built by joining strings</div><pre data-o="bad"></pre></div>
+      <div><div class="mono src">Parameterised query</div><pre data-o="good"></pre></div>
+      <div class="verdict" aria-live="polite"></div>
+      <figcaption>Injection happens whenever data is allowed to become code: SQL, HTML (cross-site scripting), shell commands, and now prompts. The fix has the same shape each time: keep the data in a separate channel from the instructions. Prompts are the one case where no such channel exists yet, which is why agent security relies on limiting permissions instead.</figcaption>`;
+    const inp = el.querySelector('input'), bad = el.querySelector('[data-o=bad]'), good = el.querySelector('[data-o=good]'), v = el.querySelector('.verdict');
+    function draw() {
+      const x = inp.value, inj = /'/.test(x);
+      bad.innerHTML = `SELECT * FROM users WHERE email = '<b style="color:${inj ? 'var(--bad)' : 'var(--line)'}">${esc(x)}</b>'`;
+      good.innerHTML = `SELECT * FROM users WHERE email = $1\n-- $1 = <b style="color:var(--good)">${esc(JSON.stringify(x))}</b>   sent separately, always treated as a value`;
+      v.className = 'verdict' + (inj ? ' danger' : '');
+      v.innerHTML = inj ? '<b>The quote ended the string early.</b> Everything after it is now part of the SQL command. With the classic payload the condition is always true and the query returns every user. The parameterised version looks for a user whose email is literally that odd text, and finds nobody.' : 'Ordinary input: both queries behave the same. That is why this bug survives testing. It only shows when someone sends input you did not imagine.';
+    }
+    el.addEventListener('input', draw);
+    el.addEventListener('click', e => { if (e.target.dataset.v !== undefined) { inp.value = e.target.dataset.v; draw(); } });
+    draw();
+  };
+
+  D.idor = el => {
+    let check = false, id = 1042;
+    function draw() {
+      const mine = id === 1042, leak = !check && !mine;
+      el.innerHTML = `<div class="hd">You are signed in as Ana. Her invoice is number 1042.</div>
+        <div class="ctl"><label for="idor-id">Request invoice <input type="number" id="idor-id" value="${id}" min="1040" max="1045" style="width:110px"></label>
+        <label for="idor-ck"><input type="checkbox" id="idor-ck" ${check ? 'checked' : ''}> Server checks that the invoice belongs to the caller</label></div>
+        <pre>GET /api/invoices/${id}
+Cookie: session=ana
+
+HTTP ${mine ? '200 OK' : check ? '404 Not Found' : '200 OK'}
+${mine ? '{ "id": 1042, "customer": "Ana",  "total": 180.00 }' : check ? '{ "error": "not found" }' : `{ "id": ${id}, "customer": "${['Li', 'Omar', '', 'Zoe', 'Raj', 'Maya'][id - 1040]}", "total": ${(id * 7 % 900 + 40).toFixed(2)} }`}</pre>
+        <div class="verdict${leak ? ' danger' : ''}" aria-live="polite">${leak ? '<b>Broken access control.</b> Ana is properly logged in, and she just read another customer\'s invoice by changing one number. The server confirmed <em>who</em> she is and never asked <em>whether this record is hers</em>.' : mine ? 'Her own invoice. Now change the number to 1043.' : '<b>Blocked.</b> The query was scoped to the caller: <code>WHERE id = $1 AND owner_id = $2</code>. Returning 404 instead of 403 also avoids confirming that the invoice exists.'}</div>
+        <figcaption>Broken access control is the first item on the OWASP Top 10. Scanners and generated code both miss it easily, because nothing about the code looks wrong: the missing check is a business rule only you know. Test it directly, by requesting another account's data in an automated test.</figcaption>`;
+    }
+    el.addEventListener('input', e => { if (e.target.id === 'idor-id') { id = Math.max(1040, Math.min(1045, +e.target.value || 1042)); if (id === 1042 || e.target.value.length >= 4) { draw(); const n = el.querySelector('#idor-id'); n.focus(); } } });
+    el.addEventListener('change', e => { if (e.target.id === 'idor-ck') { check = e.target.checked; draw(); } });
+    draw();
+  };
+
+  D.layers = el => {
+    const steps = ['Phish a password', 'Log in', 'Reach the database', 'Read all customer data', 'Leave unnoticed'];
+    const ctrls = [['mfa', 'Phishing-resistant sign-in (passkeys)', 1, 'The stolen password alone is useless.'], ['lp', 'Least privilege', 2, 'This account can\'t reach the database at all.'], ['enc', 'Per-tenant scoping and encryption', 3, 'The attacker sees one tenant\'s rows, not everyone\'s.'], ['mon', 'Logging and alerting', 4, 'An alert fires on the unusual export and the session is revoked.']];
+    const on = { mfa: false, lp: false, enc: false, mon: true };
+    function draw() {
+      const stop = ctrls.filter(c => on[c[0]]).sort((a, b) => a[2] - b[2])[0];
+      const reach = stop ? stop[2] : steps.length;
+      el.innerHTML = `<div class="hd">An attacker has one employee's password. Switch defences on and off.</div>
+        <div class="ctl">${ctrls.map(c => `<button class="btn" data-k="${c[0]}" aria-pressed="${on[c[0]]}">${c[1]}</button>`).join('')}</div>
+        <div class="scroll"><div class="pipe" style="grid-template-columns:repeat(5,minmax(110px,1fr))">${steps.map((s, k) => `<div class="${k < reach ? 'fail' : k === reach ? 'ok' : ''}" ${k > reach ? 'style="opacity:.4"' : ''}>${k < reach ? '✓ ' : k === reach ? '✕ ' : ''}${s}</div>`).join('')}</div></div>
+        <div class="verdict${reach >= 4 ? ' danger' : ''}" aria-live="polite">${!stop ? '<b>Full breach, undetected.</b> One stolen password was enough because nothing stood behind the login.' : `<b>Stopped at "${steps[reach]}".</b> ${stop[3]} ${reach >= 3 ? 'Damage was done before that, so earlier layers still matter.' : 'The later layers never had to work, and they are still worth having for the day this one fails.'}`}</div>
+        <figcaption>Defence in depth: assume any single control will fail, including the ones you are proud of. Red steps are the ones the attacker completed. New attack techniques usually defeat one layer; a design with several independent layers gives you time to patch.</figcaption>`;
+    }
+    el.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { on[b.dataset.k] = !on[b.dataset.k]; draw(); } });
+    draw();
+  };
+
+  D.supplyChain = el => flow(el, {
+    w: 760, h: 250, label: 'A software supply chain attack moving from a compromised maintainer account to your production secrets',
+    nodes: [
+      { id: 'm', x: 10, y: 30, w: 130, label: 'Maintainer', sub: 'account phished' }, { id: 'r', x: 200, y: 30, w: 130, label: 'Package registry', sub: 'new version' },
+      { id: 'ci', x: 400, y: 30, w: 130, label: 'Your CI', sub: 'installs latest' }, { id: 's', x: 600, y: 30, w: 140, label: 'CI secrets', sub: 'tokens, cloud keys' },
+      { id: 'p', x: 600, y: 170, w: 140, label: 'Production' }, { id: 'o', x: 200, y: 170, w: 130, label: 'Other packages', sub: 'worm spreads' }
+    ],
+    edges: [
+      { id: 'm-r', from: 'm', to: 'r', label: 'publishes' }, { id: 'r-ci', from: 'r', to: 'ci', label: 'npm install' }, { id: 'ci-s', from: 'ci', to: 's', label: 'install script reads' },
+      { id: 's-p', from: 's', to: 'p', label: 'attacker logs in' }, { id: 's-o', from: 's', to: 'o', label: 'publishes with stolen tokens' }
+    ],
+    steps: [
+      { title: 'You did nothing wrong today', text: 'Your application depends on hundreds of packages written by strangers, and each of those depends on more. Your code is a small part of what you ship.', nodes: ['r', 'ci'] },
+      { title: '1. A maintainer is phished', text: 'The attacker gets publishing rights to a popular package and releases a new version with a malicious install script. <i>Defence on their side:</i> phishing-resistant sign-in and trusted publishing from CI instead of long-lived tokens.', nodes: ['m', 'r'], edges: ['m-r'] },
+      { title: '2. Your build pulls it in', text: 'A version range like <code>^2.1.0</code> picks up the new release automatically. <i>Defences:</i> commit a lockfile and install strictly from it; wait a few days before adopting new releases (a cooldown), since most malicious versions are caught quickly.', nodes: ['r', 'ci'], edges: ['r-ci'] },
+      { title: '3. The install script runs with your secrets', text: 'It reads every token the build can see. <i>Defences:</i> disable install scripts by default, give each job only the secrets it needs, and prefer short-lived credentials over stored keys.', nodes: ['ci', 's'], edges: ['ci-s'] },
+      { title: '4. It spreads and reaches production', text: 'Stolen registry tokens publish more infected packages, and stolen cloud keys open your production. <i>Defences:</i> scoped tokens, pinning third-party CI actions to a commit hash, alerts on unusual publishing, and the ability to rotate every secret fast.', nodes: ['s', 'p', 'o'], edges: ['s-p', 's-o'] },
+      { title: 'The pattern', text: 'No single step required a clever exploit. Each was a default left open. Supply chain failures are third on the OWASP Top 10:2025 for this reason, and AI assistants add a twist: they sometimes suggest packages that don\'t exist, which attackers then register.', nodes: ['m', 'r', 'ci', 's', 'p', 'o'] }
+    ]
+  });
+
+  window.PATH_DEMOS = D;
+})();

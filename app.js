@@ -1,0 +1,207 @@
+// Shell: routing, rendering, progress, sync and the tutor.
+(function () {
+  const { overview, stages } = window.PATH, DEMOS = window.PATH_DEMOS;
+  const KEY = 'engineer-route.v1';
+  const state = { v: 1, done: {}, quiz: {}, skill: {} };
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let cleanups = [], remoteDoc = null, saveTimer = null, current = null;
+
+  // ---------------------------------------------------------------- state
+  function merge(s) {
+    if (!s || typeof s !== 'object') return;
+    ['done', 'quiz', 'skill'].forEach(k => { if (s[k] && typeof s[k] === 'object') Object.assign(state[k], s[k]); });
+  }
+  function loadLocal() { try { merge(JSON.parse(localStorage.getItem(KEY))); } catch (e) { /* storage unavailable */ } }
+  function setSync(t) { const el = $('#sync'); if (el) el.textContent = t; }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      if (!remoteDoc) return;
+      try { await remoteDoc.set({ v: 1, done: state.done, quiz: state.quiz, skill: state.skill }); setSync('Progress saved to your account'); }
+      catch (e) { setSync('Saved in this browser only'); }
+    }, 900);
+  }
+  async function initRemote() {
+    if (!window.claude || !window.claude.use) return;
+    try {
+      const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      if (!db || !user) return;
+      const id = await user.id(); if (!id) return;
+      const doc = db.doc('data/users/' + id + '/progress');
+      const snap = await doc.get();
+      if (snap.exists) { merge(snap.data()); route(true); }
+      remoteDoc = doc; setSync('Progress syncs to your account');
+    } catch (e) { /* stay local */ }
+  }
+
+  // ------------------------------------------------------------- progress
+  const key = (st, id) => st.id + '/' + id;
+  const stageProgress = st => { const d = st.checklist.filter(c => state.done[key(st, c[0])]).length; return [d, st.checklist.length]; };
+  function paintRail() {
+    let D = 0, T = 0;
+    stages.forEach((st, i) => {
+      const [d, t] = stageProgress(st); D += d; T += t;
+      const a = $(`.stop[data-id="${st.id}"]`); if (!a) return;
+      const r = $('.roundel', a); r.style.setProperty('--p', Math.round(d / t * 100)); r.classList.toggle('full', d === t);
+      $('small', a).textContent = `${d} of ${t} done`;
+      a.toggleAttribute('aria-current', false); if (current === st.id) a.setAttribute('aria-current', 'page');
+    });
+    const h = $('.stop[data-id="map"]'); if (h) { h.removeAttribute('aria-current'); if (current === 'map') h.setAttribute('aria-current', 'page'); }
+    $('#overall-bar').style.width = (T ? D / T * 100 : 0) + '%';
+    $('#overall-text').textContent = `${D} of ${T} skills checked off`;
+  }
+  function buildRail() {
+    $('#stops').innerHTML = `<li><a class="stop" data-id="map" href="#map" style="--line:var(--l-start)"><span class="roundel"><b>◎</b></span><span class="t"><b>Route map</b><small>start here</small></span></a></li>` +
+      stages.map((st, i) => `<li><a class="stop" data-id="${st.id}" href="#${st.id}" style="--line:var(--l-${st.line})" title="Stop ${i}: ${esc(st.title)}"><span class="roundel"><b>${i}</b></span><span class="t"><b>${esc(st.title)}</b><small></small></span></a></li>`).join('');
+  }
+
+  // ------------------------------------------------------------- overview
+  function routeMapSvg() {
+    const n = stages.length, perRow = Math.ceil(n / 2), W = 900, gap = (W - 140) / (perRow - 1);
+    // first row runs left to right, second row comes back right to left under it
+    const pos = stages.map((_, i) => i < perRow ? [70 + i * gap, 70] : [W - 70 - (i - perRow) * gap, 210]);
+    let h = '';
+    for (let i = 0; i < n - 1; i++) {
+      const [x1, y1] = pos[i], [x2, y2] = pos[i + 1], c = `var(--l-${stages[i + 1].line})`;
+      h += y1 === y2 ? `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="8" stroke-linecap="round"/>`
+        : `<path d="M${x1} ${y1} C ${x1 + 90} ${y1}, ${x2 + 90} ${y2}, ${x2} ${y2}" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="round"/>`;
+    }
+    stages.forEach((st, i) => {
+      const [x, y] = pos[i], [d, t] = stageProgress(st), full = d === t;
+      h += `<a href="#${st.id}" aria-label="Stop ${i}: ${esc(st.title)}, ${d} of ${t} done"><circle cx="${x}" cy="${y}" r="17" fill="${full ? `var(--l-${st.line})` : 'var(--surface)'}" stroke="var(--l-${st.line})" stroke-width="5"/>
+        <text class="code" x="${x}" y="${y + 4}" text-anchor="middle" ${full ? 'style="fill:var(--surface)"' : ''}>${i}</text>
+        <text x="${x}" y="${y + 42}" text-anchor="middle" font-size="13.5" font-weight="600">${esc(st.short)}</text>
+        <text x="${x}" y="${y + 59}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${esc(st.time.split(',')[0])}</text></a>`;
+    });
+    return `<svg viewBox="0 0 ${W} 290" role="img" aria-label="Route map with ${n} stops from learning how to learn to the capstone">${h}</svg>`;
+  }
+  function renderOverview() {
+    const o = overview;
+    return `<div class="col wide" style="--line:var(--signal)">
+      <header class="hero"><span class="eyebrow">A learning route for software engineers · researched December 2026</span>
+        <h1>AI writes the code. <em>You</em> answer for it.</h1>
+        <p class="lede">Agents made producing code cheap. The market now pays for what surrounds the code: knowing how software works, checking that it is right, keeping it secure, and deciding what is worth building. This route takes you through those skills in order, ${stages.length} stops, about 12 to 18 months at 15 to 20 hours a week.</p></header>
+      <div class="routemap">${routeMapSvg()}</div>
+      <section class="block"><h2><small>Why the route exists</small>What changed in the market</h2>
+        <div class="cards">${o.facts.map(f => `<div class="fact"><span class="n">${f[0]}</span><p>${f[1]}</p><small>${f[2]}</small></div>`).join('')}</div>
+        <div class="prose" style="max-width:760px">${o.marketNote}</div></section>
+      <section class="block" style="max-width:760px"><h2><small>What to aim at</small>Skills, ranked by how much they now set you apart</h2>
+        <ol class="rules">${o.skills.map(s => `<li><div><b>${s[0]}.</b> ${s[1]}</div></li>`).join('')}</ol>
+        <p class="src">This ranking is an inference from the evidence above, not a survey result.</p></section>
+      <section class="block" style="max-width:760px"><h2><small>How to travel</small>Six rules for learning with AI</h2>
+        <p>One principle runs through the whole route: <strong>your permission to use AI widens as your ability to check its output grows.</strong> Early stops keep the assistant in tutor mode. Later stops use agents fully.</p>
+        <ol class="rules">${o.rules.map(s => `<li><div><b>${s[0]}</b> ${s[1]}</div></li>`).join('')}</ol></section>
+      <section class="block"><h2><small>Find your stop</small>Rate yourself, unaided</h2><figure class="demo" data-demo="radar"></figure></section>
+      <section class="block"><h2><small>Timetable</small>The route at a glance</h2>
+        <div class="tablewrap"><table class="plan"><tr><th>Stop</th><th>Time</th><th>How to use AI here</th><th>You leave when</th></tr>
+        ${stages.map((st, i) => `<tr><td><a href="#${st.id}"><b>${i} · ${esc(st.title)}</b></a></td><td class="num">${esc(st.time)}</td><td>${esc(st.ai)}</td><td>${esc(st.exit)}</td></tr>`).join('')}</table></div>
+        <p class="src">Durations are estimates scaled from established self-study curricula (OSSU, Teach Yourself CS). Stops overlap in practice: security and product habits start early and deepen later.</p></section>
+      <section class="block" style="max-width:760px"><h2><small>Honest limits</small>What the evidence can't tell you yet</h2><div class="prose">${o.limits}</div></section>
+    </div>`;
+  }
+
+  // -------------------------------------------------------------- station
+  function renderStage(st) {
+    const i = stages.indexOf(st), prev = stages[i - 1], next = stages[i + 1];
+    return `<div class="col" style="--line:var(--l-${st.line})">
+      <header class="st-head"><div class="meta"><span class="pill solid">Stop ${i}</span><span class="pill">${esc(st.lineName)}</span><span class="pill">${esc(st.time)}</span></div>
+        <h1>${esc(st.title)}</h1><p class="lede">${esc(st.tagline)}</p>
+        <nav class="toc" aria-label="On this stop">${st.lessons.map((l, k) => `<a href="#" data-jump="l-${l.id}">${k + 1}. ${esc(l.title)}</a>`).join('')}</nav></header>
+      <section class="block"><h2><small>Why this stop</small>Why it matters now</h2><div class="prose">${st.why}</div></section>
+      ${st.lessons.map((l, k) => `<article class="lesson" id="l-${l.id}"><h3><span>${i}.${k + 1}</span>${esc(l.title)}</h3><div class="prose">${l.body}</div>${l.demo ? `<figure class="demo" data-demo="${l.demo}"></figure>` : ''}</article>`).join('')}
+      <aside class="callout"><h3>Using AI at this stop: ${esc(st.ai)}</h3><div class="cols"><div class="do"><h4>Do</h4><ul>${st.aiDo.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="dont"><h4>Avoid</h4><ul>${st.aiDont.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div></aside>
+      <section class="project"><span class="eyebrow">Milestone project</span><h3>${esc(st.project.title)}</h3><p>${esc(st.project.brief)}</p><ul>${st.project.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p><b>Exit check, unaided:</b> ${esc(st.exit)}</p></section>
+      <section class="block"><h2><small>Track it</small>Can you do this without an assistant?</h2><ul class="checks">${st.checklist.map(c => `<li><label><input type="checkbox" id="ck-${st.id}-${c[0]}" data-ck="${key(st, c[0])}" ${state.done[key(st, c[0])] ? 'checked' : ''}><span>${esc(c[1])}</span></label></li>`).join('')}</ul></section>
+      <section class="block"><h2><small>Retrieve it</small>Self-check</h2><div class="quiz">${st.quiz.map(q => renderQ(st, q)).join('')}</div></section>
+      <section class="tutor" hidden><h3>Ask the tutor about this stop</h3><p class="src">Answers come from Claude and follow the attempt-first rule: expect a question back before an answer.</p><div class="log" aria-live="polite"></div>
+        <div class="ctl"><button class="btn" data-ask="Quiz me on this stop. Ask one question at a time and wait for my answer.">Quiz me</button><button class="btn" data-ask="Give me one practice exercise for this stop that I should solve without AI. Do not include the solution.">Give me an exercise</button><button class="btn" data-ask="Show me a short, flawed piece of AI-written code or design related to this stop and ask me to find the flaw. Do not reveal it yet.">Find the flaw</button></div>
+        <form><label for="tutor-q" class="src" style="flex-basis:100%">Your question or answer</label><textarea id="tutor-q" placeholder="Explain what you tried, or answer the tutor's question"></textarea><button class="btn primary">Send</button></form></section>
+      <section class="block"><h2><small>Go deeper</small>Resources</h2><ul class="res">${st.resources.map(r => `<li><div><a href="${esc(r[2])}"><b>${esc(r[0])}</b></a><span class="tag">${esc(r[4])}</span></div><span>${esc(r[1])}. ${esc(r[3])}</span></li>`).join('')}</ul></section>
+      <nav class="pager">${prev ? `<a href="#${prev.id}">← ${i - 1} · ${esc(prev.title)}</a>` : '<a href="#map">← Route map</a>'}${next ? `<a href="#${next.id}">${i + 1} · ${esc(next.title)} →</a>` : '<a href="#map">Back to the route map →</a>'}</nav>
+    </div>`;
+  }
+  function renderQ(st, q) {
+    const got = state.quiz[key(st, q.id)], answered = got !== undefined;
+    return `<div class="q" data-q="${key(st, q.id)}"><p class="qq">${esc(q.q)}</p><div class="opts">${q.opts.map((o, k) => `<button data-opt="${k}" class="${answered && k === q.a ? 'right' : answered && k === got ? 'wrong' : ''}">${esc(o)}</button>`).join('')}</div>${answered ? `<p class="why"><b>${got === q.a ? 'Correct.' : 'Not quite.'}</b> ${esc(q.why)}</p>` : ''}</div>`;
+  }
+
+  // ---------------------------------------------------------------- tutor
+  async function initTutor(st) {
+    const box = $('.tutor'); if (!box || !window.claude || !window.claude.use) return;
+    let sample; try { sample = await window.claude.use('sample'); } catch (e) { return; }
+    if (!sample || current !== st.id) return;
+    box.hidden = false;
+    const log = $('.log', box), ta = $('textarea', box), msgs = []; let busy = false, ctl = null;
+    cleanups.push(() => ctl && ctl.abort());
+    const add = (role, text) => { const d = document.createElement('div'); d.className = 'msg ' + (role === 'user' ? 'u' : 'a'); d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
+    const sys = `You are a tutor inside a learning guide for software engineers in the AI era. Current stop: "${st.title}". Topics covered: ${st.lessons.map(l => l.title).join('; ')}. Teach for skill formation: if the learner has not shown an attempt, ask what they tried or ask them to predict first; give one hint at a time before any full answer; never write complete solutions to exercises; when they answer a quiz question, say whether it is right and why. Be concrete and brief, under 180 words. Plain text only, no Markdown symbols.`;
+    async function send(text) {
+      if (busy || !text.trim()) return; busy = true;
+      add('user', text); msgs.push({ role: 'user', content: text });
+      const out = add('assistant', 'Thinking…'); ctl = new AbortController();
+      try {
+        const input = msgs.map((m, k) => k === 0 ? { role: m.role, content: sys + '\n\nLearner: ' + m.content } : m);
+        const r = await sample(input, { cache: false, signal: ctl.signal, onText: ({ text }) => { out.textContent = text; log.scrollTop = log.scrollHeight; } });
+        out.textContent = r.text; msgs.push({ role: 'assistant', content: r.text });
+      } catch (e) {
+        msgs.pop();
+        if (e && e.code === 'not_granted') { box.hidden = true; }
+        else out.textContent = e && e.code === 'rate_limited' ? 'The tutor is rate limited right now. Try again in a minute.' : 'The tutor could not answer. Try again.';
+      }
+      busy = false;
+    }
+    box.addEventListener('click', e => { const q = e.target.dataset && e.target.dataset.ask; if (q) send(q); });
+    $('form', box).addEventListener('submit', e => { e.preventDefault(); const v = ta.value; ta.value = ''; send(v); });
+  }
+
+  // --------------------------------------------------------------- router
+  function route(keepScroll) {
+    const id = (location.hash || '').slice(1), st = stages.find(s => s.id === id);
+    cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */ } }); cleanups = [];
+    current = st ? st.id : 'map';
+    const main = $('#view');
+    main.innerHTML = st ? renderStage(st) : renderOverview();
+    document.title = st ? st.title + ' · The engineer\'s route' : 'The engineer\'s route';
+    main.querySelectorAll('[data-demo]').forEach(el => {
+      const fn = DEMOS[el.dataset.demo]; if (!fn) { el.remove(); return; }
+      try {
+        const c = fn(el, { state, save, axes: stages.slice(1, -1).map(s => ({ id: s.id, label: s.title, short: s.short })) });
+        if (typeof c === 'function') cleanups.push(c);
+      } catch (e) { el.remove(); }
+    });
+    paintRail();
+    if (!keepScroll) window.scrollTo(0, 0);
+    const cur = $('.stop[aria-current]'); if (cur && cur.scrollIntoView && innerWidth <= 880) cur.scrollIntoView({ inline: 'center', block: 'nearest' });
+    if (st) initTutor(st);
+  }
+
+  document.addEventListener('change', e => {
+    const k = e.target.dataset && e.target.dataset.ck; if (!k) return;
+    state.done[k] = e.target.checked; save(); paintRail();
+  });
+  document.addEventListener('click', e => {
+    const j = e.target.closest('[data-jump]');
+    if (j) { e.preventDefault(); const t = document.getElementById(j.dataset.jump); if (t) t.scrollIntoView(); return; }
+    const o = e.target.closest('.q [data-opt]'); if (!o) return;
+    const box = o.closest('.q'), k = box.dataset.q; if (state.quiz[k] !== undefined) return;
+    state.quiz[k] = +o.dataset.opt; save();
+    const st = stages.find(s => k.startsWith(s.id + '/')), q = st.quiz.find(x => key(st, x.id) === k);
+    box.outerHTML = renderQ(st, q);
+  });
+  window.addEventListener('hashchange', () => route(false));
+
+  // Markdown export gets the checklist with the viewer's ticks.
+  addEventListener('claude:export', e => {
+    try { e.detail.setRows('.checks', stages.flatMap((st, i) => st.checklist.map(c => ({ Stop: i + ' · ' + st.title, Skill: c[1], Done: state.done[key(st, c[0])] ? 'yes' : 'no' })))); } catch (err) { /* optional */ }
+  });
+
+  function start(d) {
+    loadLocal(); merge(d);
+    buildRail(); route(true); initRemote();
+  }
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => state);
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
