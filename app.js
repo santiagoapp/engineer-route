@@ -1,6 +1,7 @@
 // Shell: routing, rendering, progress, sync and the tutor.
 (function () {
-  const { overview, stages } = window.PATH, DEMOS = window.PATH_DEMOS;
+  const { overview, stages } = window.PATH, DEMOS = window.PATH_DEMOS, LABS = window.PATH_LABS || {};
+  const MODES = { coach: ['Coach', 'AI asks, you answer'], spar: ['Sparring partner', 'you build, AI critiques'], build: ['Builder', 'AI builds from your spec, you verify'], adversary: ['Adversary', 'AI sets the trap, you find it'] };
   const KEY = 'engineer-route.v1';
   const state = { v: 1, done: {}, quiz: {}, skill: {} };
   const $ = (s, r = document) => r.querySelector(s);
@@ -82,8 +83,13 @@
     return `<div class="col wide" style="--line:var(--signal)">
       <header class="hero"><span class="eyebrow">A learning route for software engineers · researched December 2026</span>
         <h1>AI writes the code. <em>You</em> answer for it.</h1>
-        <p class="lede">Agents made producing code cheap. The market now pays for what surrounds the code: knowing how software works, checking that it is right, keeping it secure, and deciding what is worth building. This route takes you through those skills in order, ${stages.length} stops, about 12 to 18 months at 15 to 20 hours a week.</p></header>
+        <p class="lede">Agents made producing code cheap. The market now pays for what surrounds the code: knowing how software works, checking that it is right, keeping it secure, and deciding what is worth building. This route takes you through those skills in order: ${stages.length} stops, ${stages.reduce((a, x) => a + x.lessons.length, 0)} lessons, and a hands-on AI lab in every one. Plan on 12 to 18 months at 15 to 20 hours a week.</p></header>
       <div class="routemap">${routeMapSvg()}</div>
+      <section class="block" style="max-width:760px"><h2><small>Start here</small>How to use this guide</h2>
+        <ol class="rules">${o.start.map(s => `<li><div><b>${s[0]}.</b> ${s[1]}</div></li>`).join('')}</ol></section>
+      <section class="block"><h2><small>AI in every lesson</small>Four ways to work with it</h2>
+        <p style="max-width:760px">You use AI at every stop, from the first day. What changes is who does the thinking. Each lab is marked with one of four modes, and the route moves from mostly Coach at the start to mostly Builder at the end.</p>
+        <div class="cards">${o.modes.map(m => `<div class="fact"><span class="eyebrow">${m[2]}</span><span class="n" style="font-size:26px">${m[1]}</span><p>${m[3]}</p></div>`).join('')}</div></section>
       <section class="block"><h2><small>Why the route exists</small>What changed in the market</h2>
         <div class="cards">${o.facts.map(f => `<div class="fact"><span class="n">${f[0]}</span><p>${f[1]}</p><small>${f[2]}</small></div>`).join('')}</div>
         <div class="prose" style="max-width:760px">${o.marketNote}</div></section>
@@ -91,7 +97,7 @@
         <ol class="rules">${o.skills.map(s => `<li><div><b>${s[0]}.</b> ${s[1]}</div></li>`).join('')}</ol>
         <p class="src">This ranking is an inference from the evidence above, not a survey result.</p></section>
       <section class="block" style="max-width:760px"><h2><small>How to travel</small>Six rules for learning with AI</h2>
-        <p>One principle runs through the whole route: <strong>your permission to use AI widens as your ability to check its output grows.</strong> Early stops keep the assistant in tutor mode. Later stops use agents fully.</p>
+        <p>One principle runs through the whole route: <strong>hand over more as your ability to check the result grows.</strong> AI is always on. In early stops it coaches and tests you; in later stops agents do most of the building while you specify, review and verify.</p>
         <ol class="rules">${o.rules.map(s => `<li><div><b>${s[0]}</b> ${s[1]}</div></li>`).join('')}</ol></section>
       <section class="block"><h2><small>Find your stop</small>Rate yourself, unaided</h2><figure class="demo" data-demo="radar"></figure></section>
       <section class="block"><h2><small>Timetable</small>The route at a glance</h2>
@@ -110,7 +116,7 @@
         <h1>${esc(st.title)}</h1><p class="lede">${esc(st.tagline)}</p>
         <nav class="toc" aria-label="On this stop">${st.lessons.map((l, k) => `<a href="#" data-jump="l-${l.id}">${k + 1}. ${esc(l.title)}</a>`).join('')}</nav></header>
       <section class="block"><h2><small>Why this stop</small>Why it matters now</h2><div class="prose">${st.why}</div></section>
-      ${st.lessons.map((l, k) => `<article class="lesson" id="l-${l.id}"><h3><span>${i}.${k + 1}</span>${esc(l.title)}</h3><div class="prose">${l.body}</div>${l.demo ? `<figure class="demo" data-demo="${l.demo}"></figure>` : ''}</article>`).join('')}
+      ${st.lessons.map((l, k) => `<article class="lesson" id="l-${l.id}"><h3><span>${i}.${k + 1}</span>${esc(l.title)}</h3><div class="prose">${l.body}</div>${l.demo ? `<figure class="demo" data-demo="${l.demo}"></figure>` : ''}${renderLab(st, l)}</article>`).join('')}
       <aside class="callout"><h3>Using AI at this stop: ${esc(st.ai)}</h3><div class="cols"><div class="do"><h4>Do</h4><ul>${st.aiDo.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="dont"><h4>Avoid</h4><ul>${st.aiDont.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div></aside>
       <section class="project"><span class="eyebrow">Milestone project</span><h3>${esc(st.project.title)}</h3><p>${esc(st.project.brief)}</p><ul>${st.project.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p><b>Exit check, unaided:</b> ${esc(st.exit)}</p></section>
       <section class="block"><h2><small>Track it</small>Can you do this without an assistant?</h2><ul class="checks">${st.checklist.map(c => `<li><label><input type="checkbox" id="ck-${st.id}-${c[0]}" data-ck="${key(st, c[0])}" ${state.done[key(st, c[0])] ? 'checked' : ''}><span>${esc(c[1])}</span></label></li>`).join('')}</ul></section>
@@ -121,6 +127,14 @@
       <section class="block"><h2><small>Go deeper</small>Resources</h2><ul class="res">${st.resources.map(r => `<li><div><a href="${esc(r[2])}"><b>${esc(r[0])}</b></a><span class="tag">${esc(r[4])}</span></div><span>${esc(r[1])}. ${esc(r[3])}</span></li>`).join('')}</ul></section>
       <nav class="pager">${prev ? `<a href="#${prev.id}">← ${i - 1} · ${esc(prev.title)}</a>` : '<a href="#map">← Route map</a>'}${next ? `<a href="#${next.id}">${i + 1} · ${esc(next.title)} →</a>` : '<a href="#map">Back to the route map →</a>'}</nav>
     </div>`;
+  }
+  function renderLab(st, l) {
+    const lab = LABS[st.id + '/' + l.id]; if (!lab) return '';
+    const m = MODES[lab.mode] || MODES.coach;
+    return `<section class="ailab" data-mode="${lab.mode}"><div class="lab-top"><span class="pill solid">AI lab</span><span class="lab-mode"><b>${m[0]}</b> · ${m[1]}</span></div>
+      <h4>${esc(lab.title)}</h4><ol>${lab.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+      <div class="prompt"><div class="prompt-bar"><span>Prompt to adapt</span><button class="btn copy" data-copy>Copy</button></div><pre>${esc(lab.prompt)}</pre></div>
+      <p class="verify"><b>You verify:</b> ${esc(lab.check)}</p></section>`;
   }
   function renderQ(st, q) {
     const got = state.quiz[key(st, q.id)], answered = got !== undefined;
@@ -184,6 +198,13 @@
   document.addEventListener('click', e => {
     const j = e.target.closest('[data-jump]');
     if (j) { e.preventDefault(); const t = document.getElementById(j.dataset.jump); if (t) t.scrollIntoView(); return; }
+    const cp = e.target.closest('[data-copy]');
+    if (cp) {
+      const txt = cp.closest('.prompt').querySelector('pre').textContent;
+      const done = ok => { cp.textContent = ok ? 'Copied' : 'Select and copy'; setTimeout(() => { cp.textContent = 'Copy'; }, 1600); };
+      try { navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); } catch (err) { done(false); }
+      return;
+    }
     const o = e.target.closest('.q [data-opt]'); if (!o) return;
     const box = o.closest('.q'), k = box.dataset.q; if (state.quiz[k] !== undefined) return;
     state.quiz[k] = +o.dataset.opt; save();

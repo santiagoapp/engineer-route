@@ -38,6 +38,13 @@
       cfg.edges.forEach(e => {
         if (!vis(e.from) || !vis(e.to)) return;
         const on = (s.edges || []).includes(e.id);
+        if (e.elbow) { // leave the side of `from`, travel level, then turn up or down into `to`
+          const a = N[e.from], b = N[e.to], ay = a.y + a.h / 2, bx = b.x + b.w / 2, left = bx < a.x;
+          const sx = left ? a.x : a.x + a.w, ty = ay > b.y ? b.y + b.h + 7 : b.y - 7;
+          h += `<path class="edge${on ? ' on' : ''}" d="M${sx} ${ay} H${bx} V${ty}" marker-end="url(#${id}${on ? 'b' : 'a'})"/>`;
+          if (e.label) h += `<text class="elabel${on ? ' on' : ''}" text-anchor="middle" x="${(sx + bx) / 2}" y="${ay - 6}">${esc(e.label)}</text>`;
+          return;
+        }
         const [x1, y1, x2, y2] = anchor(N[e.from], N[e.to]);
         const off = e.off || 0, horiz = Math.abs(x2 - x1) > Math.abs(y2 - y1);
         const p = horiz ? [x1, y1 + off, x2, y2 + off] : [x1 + off, y1, x2 + off, y2];
@@ -509,15 +516,15 @@
   };
 
   D.agentLoop = el => flow(el, {
-    w: 760, h: 230, label: 'The agent loop: the model chooses a tool, the harness runs it, the result is appended to context, repeat',
+    w: 720, h: 240, label: 'The agent loop: the model chooses a tool, the harness runs it, the result is appended to context, repeat',
     nodes: [
-      { id: 'ctx', x: 20, y: 90, w: 150, h: 50, label: 'Context window', sub: 'goal + history' }, { id: 'm', x: 240, y: 90, w: 120, h: 50, label: 'Model', sub: 'decides next step' },
-      { id: 't', x: 440, y: 20, w: 130, h: 50, label: 'Tool call', sub: 'run, read, edit' }, { id: 'r', x: 440, y: 160, w: 130, h: 50, label: 'Tool result', sub: 'output, errors' },
-      { id: 'done', x: 630, y: 90, w: 110, h: 50, label: 'Final answer', sub: 'no more calls' }
+      { id: 'ctx', x: 20, y: 100, w: 150, h: 50, label: 'Context window', sub: 'goal + history' }, { id: 'm', x: 250, y: 100, w: 130, h: 50, label: 'Model', sub: 'decides next step' },
+      { id: 't', x: 480, y: 30, w: 130, h: 50, label: 'Tool call', sub: 'run, read, edit' }, { id: 'r', x: 480, y: 170, w: 130, h: 50, label: 'Tool result', sub: 'output, errors' },
+      { id: 'done', x: 250, y: 4, w: 130, h: 50, label: 'Final answer', sub: 'no more calls' }
     ],
     edges: [
       { id: 'c-m', from: 'ctx', to: 'm', label: 'reads all' }, { id: 'm-t', from: 'm', to: 't', label: 'requests' }, { id: 't-r', from: 't', to: 'r', label: 'harness runs it' },
-      { id: 'r-c', from: 'r', to: 'ctx', label: 'appended' }, { id: 'm-d', from: 'm', to: 'done', label: 'stops' }
+      { id: 'r-c', from: 'r', to: 'ctx', label: 'appended to context', elbow: true }, { id: 'm-d', from: 'm', to: 'done', label: 'stops' }
     ],
     steps: [
       { title: 'Goal goes into context', text: 'You ask: "the cart total test is failing, fix it". The model sees only what is in its context window: your message, project instructions and tool descriptions.', nodes: ['ctx'], log: 'user: the cart total test is failing, fix it' },

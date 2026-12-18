@@ -33,6 +33,17 @@
       ['Generate, then question until understood', 86, 0, 2], ['Ask for code and explanation together', 68, 0, 3], ['Ask concepts only, fix errors alone', 65, 0, 7],
       ['Delegate all the code writing', 39, 1, 4], ['Start with questions, drift into delegating', 35, 1, 4], ['Have the AI debug and verify for you', 24, 1, 4]])}
       <figcaption>Follow-up quiz scores by interaction pattern in Anthropic's trial of 52 mostly junior engineers learning an unfamiliar library. The hand-coding group averaged 67%. These pattern groups hold two to seven people each and are not causal evidence; read them as a direction, not a measurement. Source: <a href="https://www.anthropic.com/research/AI-assistance-coding-skills">Anthropic, 2026</a>.</figcaption></figure>`,
+    modes: [
+      ['coach', 'Coach', 'AI asks, you answer', 'For anything you are learning for the first time. The model questions you, gives one hint at a time and never hands over the solution.'],
+      ['spar', 'Sparring partner', 'You build, AI critiques', 'You make the thing; the model attacks it, finds the missing case and argues the other side. It does not rewrite your work.'],
+      ['build', 'Builder', 'AI builds, you verify', 'You write the spec and the check; an agent does the work. You review by risk and confirm with something you can run.'],
+      ['adversary', 'Adversary', 'AI sets the trap', 'The model plants bugs, writes flawed code or plays attacker and interviewer. Your job is to catch it.']
+    ],
+    start: [
+      ['Rate yourself', 'Use the sliders below, honestly, for what you can do with no assistant open. It suggests your first stop.'],
+      ['Open that stop and do one AI lab today', 'Every lesson ends with a lab: a concrete task, a prompt to adapt, and a check you run yourself. Twenty to forty minutes each.'],
+      ['Tick skills only when you can do them unaided', 'The checklist is the honest record. The quiz and the exit check tell you when to move on.']
+    ],
     limits: `<ul><li>The route and its durations are a reasoned default built from established self-study curricula. No study has compared roadmap orderings on outcomes.</li>
       <li>No long-term study of AI-assisted skill formation in software engineers exists yet. The results cited here span hours to one semester and mostly test chat assistants, not agents.</li>
       <li>Portfolio advice rests on practitioner opinion. Nobody has measured which signals get people hired.</li>
@@ -45,7 +56,7 @@
     {
       id: 'orientation', line: 'start', lineName: 'Departure', title: 'Learn how to learn', short: 'Learning',
       tagline: 'Two weeks of setup that decide how much of the next year sticks.',
-      time: '1 to 2 weeks', ai: 'Set up a tutor-mode assistant',
+      time: '1 to 2 weeks', ai: 'Set up your coach and your coding agent',
       why: `<p>The study habits most people default to, rereading and highlighting, rank lowest in the research on learning. An AI assistant adds a second trap: it produces fluent, correct-looking answers on demand, and fluent exposure feels exactly like understanding. Before any technical topic, build the system that keeps you honest about what you can do.</p>`,
       lessons: [
         { id: 'illusion', title: 'Feeling fluent is not the same as having learned', demo: 'spacing', body: `<p>In a classic experiment by Roediger and Karpicke, students who reread a text repeatedly felt more confident than students who tested themselves. A week later the self-testers recalled 61% and the rereaders 40%. Dunlosky's review of study techniques reaches the same ranking:</p>
@@ -63,15 +74,17 @@
 - Ask me to predict the result before you explain it.
 - When I show code, ask me to explain it line by line.
 - If I ask for the answer outright, remind me of this rule once.</pre>` },
-        { id: 'tools', title: 'The workbench: shell, editor, Git', body: `<p>Three tools sit under everything else. Learn enough of each now to stop them being obstacles.</p>
+        { id: 'tools', title: 'Your AI-native workbench', body: `<p>An engineer's desk in 2026 has two AI tools on it from day one: a <strong>chat assistant</strong> with a learning mode, for thinking and being questioned, and a <strong>coding agent</strong> that works inside your repository through the shell. You will use both at every stop. What changes along the route is how much you hand over.</p>
+          <ul><li><strong>Permission modes:</strong> start an agent in plan or read-only mode. Read each command before you approve it. Widen what it may do as your checks improve.</li><li><strong>An instruction file</strong> (AGENTS.md or CLAUDE.md) at the root of each project: how to run tests, how to lint, your conventions. Short and true.</li><li><strong>A check the agent can run:</strong> even a practice repository gets a test command on day one.</li></ul>
+          <p>Underneath sit three older tools. Learn enough of each to read what the agent is doing with them.</p>
           <ul><li><strong>The shell:</strong> move around the file system, run programs, read their output, pipe one into another. Coding agents work through the same shell, so reading a command before it runs is a safety skill.</li><li><strong>An editor</strong> you can navigate without the mouse: open by name, jump to definition, search across files.</li><li><strong>Git basics:</strong> commit, diff, branch, undo. A diff is how you will read most of the code you ever review.</li></ul>
           <p>Start a <strong>wrong log</strong>: a plain file where you note each time an AI answer turned out to be wrong and how you found out. It trains the judgment that agents can't supply, and it becomes your personal list of what to double-check.</p>` }
       ],
-      aiDo: ['Configure a tutor instruction or learning mode', 'Ask it to quiz you on yesterday\'s material', 'Ask why something works after you have predicted it'],
+      aiDo: ['Configure coach mode, and start a coding agent in plan mode', 'Ask it to quiz you on yesterday\'s material', 'Ask why something works after you have predicted it'],
       aiDont: ['Ask for finished solutions to exercises', 'Count reading an explanation as having studied', 'Trust your own sense of how much you learned'],
-      project: { title: 'Build your learning system', brief: 'No code yet. The deliverable is a routine you have run for one full week.', items: ['A weekly schedule with fixed study blocks, including one no-AI block', 'A deck of questions you wrote yourself, reviewed at widening gaps', 'An assistant configured with a tutor instruction', 'A wrong log with its first entries', 'A Git repository holding your notes, with a commit per session'] },
+      project: { title: 'Build your learning system', brief: 'No code yet. The deliverable is a routine you have run for one full week.', items: ['A weekly schedule with fixed study blocks, including one unaided block', 'A coding agent and a chat assistant installed, with your three modes in their instructions', 'A deck of questions you wrote yourself, reviewed at widening gaps', 'An assistant configured with a tutor instruction', 'A wrong log with its first entries', 'A Git repository holding your notes, with a commit per session'] },
       exit: 'The system exists and you have followed it for seven days.',
-      checklist: [['schedule', 'I have a weekly schedule with at least one no-AI study block'], ['deck', 'I review self-written questions on a spaced schedule'], ['tutor', 'My assistant has a standing tutor instruction'], ['wronglog', 'I keep a wrong log of AI mistakes'], ['shell', 'I can navigate, run programs and pipe output in a shell'], ['git0', 'I can commit, read a diff and undo a change in Git']],
+      checklist: [['schedule', 'I have a weekly schedule with at least one no-AI study block'], ['deck', 'I review self-written questions on a spaced schedule'], ['tutor', 'My assistant has a standing tutor instruction'], ['wronglog', 'I keep a wrong log of AI mistakes'], ['shell', 'I can navigate, run programs and pipe output in a shell'], ['agent0', 'I have run a coding agent in plan mode and read every command before approving it'], ['git0', 'I can commit, read a diff and undo a change in Git']],
       quiz: [
         { id: 'q1', q: 'You have one hour to revise a topic you studied last week. Which use of it has the best evidence?', opts: ['Reread your notes carefully twice', 'Close the notes and write down everything you can recall, then check', 'Highlight the key sentences', 'Ask an assistant for a clean summary and read it'], a: 1, why: 'Retrieval practice is rated high utility. Rereading, highlighting and reading summaries feel productive and rank lowest.' },
         { id: 'q2', q: 'In the Anthropic trial, which way of using the assistant went with the lowest quiz scores?', opts: ['Asking only conceptual questions', 'Asking for code and an explanation together', 'Having the AI debug and verify the code', 'Generating code and then questioning it'], a: 2, why: 'Delegated debugging scored about 24%. Debugging is also the skill you need most to catch wrong AI output.' },
@@ -88,7 +101,7 @@
     {
       id: 'foundations', line: 'core', lineName: 'Core line', title: 'Programs and machines', short: 'Foundations',
       tagline: 'One language in depth, a model of memory, and debugging as a method.',
-      time: '6 to 8 weeks', ai: 'Tutor mode only. No generated solutions.',
+      time: '6 to 8 weeks', ai: 'Coach and adversary: AI explains, quizzes and plants bugs. You write the code.',
       why: `<p>Andrew Ng's summary of the shift: memorising syntax is becoming obsolete, while developers who understand how software works vastly outperform those who generate code without understanding. You can't ask for a trade-off, or check one, if you don't know it exists. This stop builds the mental model of what a program does when it runs, by hand, because this is exactly the condition, unfamiliar material, where AI assistance was found to cost comprehension without buying significant speed.</p>`,
       lessons: [
         { id: 'language', title: 'One language, properly', body: `<p>Pick one general-purpose language and stay with it for this stop and the next. Python and TypeScript are the two most used on GitHub; either works. What matters is that you can predict what a piece of code will do before you run it.</p>
@@ -109,7 +122,7 @@
           <p>Write the test before or right after the function, cover the ordinary case, the edges (empty, one, huge) and the failure case. Later on this route, a passing test suite is the check you hand to an agent so it can verify its own work. An engineer who can't write the test can't delegate the task.</p>` }
       ],
       aiDo: ['Ask for a hint after 20 minutes stuck', 'Ask it to explain an error message you have already read', 'Ask it to review code you wrote and question its feedback'],
-      aiDont: ['Paste the exercise and ask for the solution', 'Let it find and fix your bugs', 'Use autocomplete that writes whole functions'],
+      aiDont: ['Paste the exercise and ask for the solution', 'Let it find and fix your bugs', 'Accept a completion for something you have not yet written by hand once'],
       project: { title: 'A command-line tool you wrote yourself', brief: 'Pick a small real need: an expense tracker, a study-deck reviewer, a log analyser. Every line is typed by you.', items: ['Reads input from arguments or a file, and writes useful output', 'Handles bad input with a clear message instead of a crash', 'At least ten unit tests, including edge cases', 'A Git history of small commits with meaningful messages', 'A README that says what it does and how to run it'] },
       exit: 'Given three small programs with a seeded bug each, you find and fix all three unaided within an hour, and can explain each cause.',
       checklist: [['predict', 'I can predict the output of a 30-line program before running it'], ['trace', 'I can read a stack trace and name the failing line and its caller'], ['alias', 'I can explain aliasing with an example'], ['debugger', 'I have used a debugger: breakpoint, step, inspect'], ['bisect', 'I have found a bug by halving the search space'], ['tests', 'I write tests for ordinary, edge and failure cases'], ['cli', 'My command-line tool is finished, tested and in Git']],
@@ -130,7 +143,7 @@
     {
       id: 'algorithms', line: 'core', lineName: 'Core line', title: 'Algorithms and data structures', short: 'Algorithms',
       tagline: 'Recognise the options, predict the cost, spot the wrong answer.',
-      time: '8 to 10 weeks', ai: 'Tutor mode only. Implement each structure by hand once.',
+      time: '8 to 10 weeks', ai: 'AI generates variants and benchmarks. You predict, judge and build each structure once.',
       why: `<p>An agent can produce any textbook algorithm in seconds, so memorised implementations are worth less. Three abilities are worth more: recognising which structure fits a problem, predicting how code behaves at a thousand times the data, and noticing when generated code is subtly wrong. No study ranks algorithm topics by job impact, so the tiers below come from what respected curricula and practitioners agree on. Interviews at large companies still include classic timed algorithm rounds alongside newer AI-assisted ones.</p>`,
       lessons: [
         { id: 'bigo', title: 'Complexity: how cost grows', demo: 'bigO', body: `<p>Big-O notation describes how the work grows as the input grows, ignoring constants. It answers the question that matters in production: this is fine with 100 rows, so what happens with 10 million?</p>
@@ -171,7 +184,7 @@
     {
       id: 'building', line: 'build', lineName: 'Build line', title: 'Build and ship', short: 'Building',
       tagline: 'Put a working product on the internet for one real person.',
-      time: '3 to 4 months', ai: 'Attempt first. AI reviews and explains. One supervised agent late in the stop.',
+      time: '3 to 4 months', ai: 'You write the spec and review every diff. An agent builds slices under your tests.',
       why: `<p>Employers can no longer infer skill from the volume of code, and a generated demo app proves little. A deployed product that a real person uses proves a chain of skills at once: the web, data, testing, deployment and the judgment to scope something finishable. The product thread also starts here, lightly: talk to one user before you build.</p>`,
       lessons: [
         { id: 'web', title: 'What happens when you load a page', demo: 'requestTrip', body: `<p>Almost every product you build is a conversation over HTTP. Knowing each hop tells you where to look when something is slow or broken.</p>` },
@@ -213,7 +226,7 @@
     {
       id: 'architecture', line: 'build', lineName: 'Build line', title: 'Architecture and system design', short: 'Architecture',
       tagline: 'Draw the boundaries. Add each moving part for a reason you can name.',
-      time: '8 to 10 weeks', ai: 'Research aid and design critic. Plan-then-execute agents with tests as the check.',
+      time: '8 to 10 weeks', ai: 'AI attacks your designs and executes your written plans.',
       why: `<p>DORA's 2025 research found that AI amplifies the engineering system it lands in: teams with loosely coupled architecture and fast feedback gain, tightly coupled teams gain little. Architecture is also what makes generated code reviewable. If a module has a narrow interface, a person can verify its behaviour at the boundary without reading every line inside.</p>`,
       lessons: [
         { id: 'modules', title: 'Complexity is the enemy', body: `<figure class="demo"><div class="scroll"><svg class="dg" viewBox="0 0 700 190" role="img" aria-label="A deep module hides a lot of implementation behind a small interface; a shallow module exposes an interface nearly as large as what it does">
@@ -309,7 +322,7 @@
     {
       id: 'security', line: 'sec', lineName: 'Security line', title: 'Security', short: 'Security',
       tagline: 'Assume something will fail, and make sure one failure is never enough.',
-      time: '6 to 8 weeks', ai: 'AI as a second reviewer and attacker-in-rehearsal. You own the threat model.',
+      time: '6 to 8 weeks', ai: 'AI is your red team and second reviewer. You own the threat model.',
       why: `<p>AI has sped up both sides. Verizon's 2026 breach report found exploitation of vulnerabilities to be the top way into organisations for the first time, at 31% of breaches, ahead of stolen credentials. VulnCheck's data for the first half of 2026 shows 23.4% of vulnerabilities known to be exploited were being attacked on or before the day they were publicly catalogued. AI systems now find flaws in bulk: one programme reported more than 23,000 findings in open-source code, with only 75 of roughly 530 disclosed serious ones patched at the time of its update (Anthropic, May 2026). Finding bugs has become cheap; fixing them has become the constraint.</p>
         <p>Keep the picture in proportion. The same sources show that only a small fraction of published vulnerabilities are ever exploited, and Anthropic's September 2026 threat report describes AI-run intrusions as using no novel techniques: the economics changed, the methods did not. That is good news for a defender. You can't predict the next technique, but you can build so that it defeats one layer and not the whole system.</p>`,
       lessons: [
