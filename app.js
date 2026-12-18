@@ -101,7 +101,7 @@
     return `<div class="col wide" style="--line:var(--signal)">
       <header class="hero"><span class="eyebrow">A learning route for software engineers · researched December 2026</span>
         <h1>AI writes the code. <em>You</em> answer for it.</h1>
-        <p class="lede">Agents made producing code cheap. The market now pays for what surrounds the code: knowing how software works, checking that it is right, keeping it secure, and deciding what is worth building. This route takes you through those skills in order: ${stages.length} stops, ${stages.reduce((a, x) => a + x.lessons.length, 0)} lessons, and a hands-on AI lab in every one. Plan on 12 to 18 months at 15 to 20 hours a week.</p></header>
+        <p class="lede">Agents made producing code cheap. The market now pays for what surrounds the code: knowing how software works, checking that it is right, keeping it secure, and deciding what is worth building. This route takes you through those skills in order: ${stages.length} stops, ${stages.reduce((a, x) => a + x.lessons.length, 0)} lessons, and a hands-on AI lab in every one. Plan on roughly 14 to 19 months at 15 to 20 hours a week.</p></header>
       <div class="routemap">${routeMapSvg()}</div>
       ${nx ? `<a class="next" href="#${nx.st.id}"><span class="eyebrow">${nx.started ? 'Continue where you left off' : 'Your first step'}</span><b>Stop ${nx.i} · ${esc(nx.st.title)}</b><span>Next skill: ${esc(nx.todo)}</span></a>` : '<div class="next"><span class="eyebrow">Route complete</span><b>Every skill is checked off.</b><span>Keep the weekly cadence from the last stop.</span></div>'}
       <section class="block" style="max-width:760px"><h2><small>Start here</small>How to use this guide</h2>
@@ -134,7 +134,7 @@
         <tr><td>Milestone project</td><td class="num">5</td><td>Build the stop's project. This is where most of the learning happens.</td></tr>
         <tr><td>Unaided block</td><td class="num">2</td><td>Assistant closed. Rebuild something from earlier in the week, or debug by hand.</td></tr>
         <tr><td>Review and write</td><td class="num">1</td><td>Spaced self-quiz on older material, update your wrong log, write one short note in public.</td></tr></table></div>
-        <p class="src">Stuck on a word? The <a href="#glossary">glossary</a> explains every term in plain language.</p></section>
+        <p class="src">Stuck on a word? The <a href="#glossary">glossary</a> explains the route's key terms in plain language.</p></section>
       <section class="block" style="max-width:760px"><h2><small>Honest limits</small>What the evidence can't tell you yet</h2><div class="prose">${o.limits}</div></section>
     </div>`;
   }
@@ -164,14 +164,18 @@
     const m = MODES[lab.mode] || MODES.coach;
     return `<section class="ailab" data-mode="${lab.mode}"><div class="lab-top"><span class="pill solid">AI lab</span><span class="lab-mode"><b>${m[0]}</b> · ${m[1]}</span></div>
       <h4>${esc(lab.title)}</h4><ol>${lab.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
-      <div class="prompt"><div class="prompt-bar"><span>Prompt to adapt</span><button class="btn copy" data-copy>Copy</button></div><pre>${esc(lab.prompt)}</pre></div>
+      ${lab.prompt.split('\n---\n').map((pr, k, all) => `<div class="prompt"><div class="prompt-bar"><span>${all.length > 1 ? (k === 0 ? 'First prompt' : 'Then, as a separate message') : 'Prompt to adapt'}</span><button class="btn copy" data-copy>Copy</button></div><pre>${esc(pr)}</pre></div>`).join('')}
       <p class="verify"><b>You verify:</b> ${esc(lab.check)}</p>
       <div class="ctl"><label class="labdone"><input type="checkbox" id="lab-${st.id}-${l.id}" data-ck="lab/${st.id}/${l.id}" ${state.done['lab/' + st.id + '/' + l.id] ? 'checked' : ''}> I did this lab and ran the check</label>
       <button class="btn" data-labtutor="${st.id}/${l.id}" hidden>Walk me through this lab</button></div></section>`;
   }
   function renderQ(st, q) {
     const got = state.quiz[key(st, q.id)], answered = got !== undefined;
-    return `<div class="q" data-q="${key(st, q.id)}"><p class="qq">${esc(q.q)}</p><div class="opts">${q.opts.map((o, k) => `<button data-opt="${k}" class="${answered && k === q.a ? 'right' : answered && k === got ? 'wrong' : ''}">${esc(o)}</button>`).join('')}</div>${answered ? `<p class="why"><b>${got === q.a ? 'Correct.' : 'Not quite.'}</b> ${esc(q.why)}</p>` : ''}</div>`;
+    // stable shuffle per question, so the right answer is not always in the same place
+    let seed = [...key(st, q.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+    const order = q.opts.map((_, k) => k);
+    for (let k = order.length - 1; k > 0; k--) { seed = (seed * 1664525 + 1013904223) >>> 0; const j = seed % (k + 1); [order[k], order[j]] = [order[j], order[k]]; }
+    return `<div class="q" data-q="${key(st, q.id)}"><p class="qq">${esc(q.q)}</p><div class="opts">${order.map(k => `<button data-opt="${k}" class="${answered && k === q.a ? 'right' : answered && k === got ? 'wrong' : ''}">${esc(q.opts[k])}</button>`).join('')}</div>${answered ? `<p class="why"><b>${got === q.a ? 'Correct.' : 'Not quite.'}</b> ${esc(q.why)}</p>` : ''}</div>`;
   }
 
   // ---------------------------------------------------------------- tutor

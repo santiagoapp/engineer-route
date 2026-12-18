@@ -22,11 +22,12 @@
     ask: 'An agent added a test for your discount logic. Coverage went up. Does the test protect you?',
     code: [
       'def test_total_applies_discount():',
-      '    cart = Cart(items=[10, 20], discount=0.10)',
+      '    cart = Cart(items_cents=[1000, 2000], discount_percent=10)',
       '    expected = cart.total()',
       '    assert cart.total() == expected'
     ],
-    bad: { 3: 'The expected value is computed by the code under test, so the assertion compares the function with itself. It passes whatever total() returns. The expected value must come from the specification: 27.' },
+    bad: { 3: 'The expected value is computed by the code under test, so the assertion compares the function with itself. It passes whatever total() returns. The expected value must come from the specification: 2700.' },
+    also: { 4: 3 },
     takeaway: 'A test that can\'t fail is worse than no test, because it looks like safety. Ask of every generated test: what bug would make this fail?'
   };
 
@@ -64,7 +65,7 @@
   };
 
   F['building/api'] = {
-    ask: 'An agent implemented "get a user profile". The endpoint requires login and returns 404 for unknown ids. Find two problems.',
+    ask: 'An agent implemented "get a user profile". Profiles are private: a user may only see their own. The endpoint requires login and returns 404 for unknown ids. Find two problems.',
     code: [
       "app.get('/api/users/:id', requireLogin, async (req, res) => {",
       '  const user = await db.users.findById(req.params.id)',
@@ -80,7 +81,7 @@
   };
 
   F['building/data'] = {
-    ask: 'A money transfer between two accounts, written by an agent. The unit test passes. Find what breaks under load or on failure.',
+    ask: 'A money transfer between two accounts, written by an agent. The unit test passes. Find three things that go wrong with hostile input, under load, or on failure.',
     code: [
       'async function transfer(fromId, toId, amount) {',
       '  const from = await db.accounts.get(fromId)',
@@ -90,7 +91,9 @@
       '  await db.accounts.update(toId, { balance: to.balance + amount })',
       '}'
     ],
+    also: { 2: 4 },
     bad: {
+      3: 'Nothing checks that amount is positive. A transfer of -500 passes the balance test and moves money the other way, out of the recipient\'s account.',
       4: 'Read, then write, with no transaction or lock. Two transfers running at once both read the same balance and one update overwrites the other: a lost update. Money is created or destroyed.',
       6: 'If the process crashes or this call fails, the money has already left the first account and never arrives. Both updates must be one transaction that commits or rolls back together.'
     },
@@ -111,6 +114,7 @@
       "  throw new Error('charge failed')",
       '}'
     ],
+    also: { 5: 6 },
     bad: {
       4: 'No idempotency key and no timeout. If the provider charged the card but the response was lost, the retry charges again: up to five charges for one order.',
       6: 'Immediate retries with no backoff or jitter, on every kind of error. During an outage every client hammers the provider at once, and errors that will never succeed (a declined card) are retried too.'
@@ -143,7 +147,7 @@
     ],
     bad: {
       2: 'Server-side request forgery. The server will fetch any address the user supplies, including internal ones such as the cloud metadata service or an admin panel on the private network, and hand back the result.',
-      4: 'Someone else\'s HTML is served from your own origin, so any script in it runs with your users\' sessions: stored cross-site scripting by proxy. Extract the title and return it as data.'
+      4: 'Someone else\'s HTML is served from your own origin, so any script in it runs with your users\' sessions: reflected cross-site scripting. Extract the title and return it as data.'
     },
     takeaway: 'Any feature that makes your server fetch a user-supplied address needs an allow-list of destinations. Agents rarely add one unasked.'
   };
@@ -175,14 +179,15 @@
       '    runs-on: ubuntu-latest',
       '    steps:',
       '      - uses: actions/checkout@v4',
-      '        with: { ref: ${{ github.event.pull_request.head.sha }} }',
+      '        with: { ref: "${{ github.event.pull_request.head.sha }}" }',
       '      - uses: handy-dev/setup-tools@main',
       '      - run: npm install && npm test',
-      '        env: { NPM_TOKEN: ${{ secrets.NPM_TOKEN }} }'
+      '        env: { NPM_TOKEN: "${{ secrets.NPM_TOKEN }}" }'
     ],
+    also: { 7: 1, 10: 9 },
     bad: {
       1: 'pull_request_target runs with the base repository\'s secrets, and line 7 checks out the stranger\'s code. Together they let any fork run its own code with your publish token.',
-      8: 'A third-party action pinned to a moving branch. Whoever controls that repository, or steals its maintainer\'s account, changes what runs in your pipeline. Pin to a full commit hash.',
+      8: 'A third-party action pinned to a moving branch. Whoever controls that repository, or steals its maintainer\'s account, changes what runs in your pipeline. Pin to a full commit hash. The same goes for the official action on line 6.',
       9: 'npm install can change the lockfile and runs every dependency\'s install script, with the secret in the environment. Use npm ci, and never expose a publish token to a test job.'
     },
     takeaway: 'This exact combination has been used in real supply chain attacks. CI configuration is code that holds your keys: review it line by line.'
@@ -200,6 +205,7 @@
       "const system = 'You are a support bot. Never reveal other customers data. Never delete anything.'",
       'const reply = await agent({ system, tools, input: customerMessage })'
     ],
+    also: { 3: 2, 5: 4 },
     bad: {
       2: 'Excessive agency: unrestricted SQL, read and write, across every customer. The tool should expose a few narrow, read-only queries scoped to the customer in the session.',
       4: 'An open fetch is both exposure to untrusted content (a page can carry instructions) and a way to send data out (put the stolen data in the URL). With the database tool, that completes the lethal trifecta.',
