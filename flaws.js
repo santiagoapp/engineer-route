@@ -91,7 +91,7 @@
       '  await db.accounts.update(toId, { balance: to.balance + amount })',
       '}'
     ],
-    also: { 2: 4 },
+    also: { 2: 4, 5: 4 },
     bad: {
       3: 'Nothing checks that amount is positive. A transfer of -500 passes the balance test and moves money the other way, out of the recipient\'s account.',
       4: 'Read, then write, with no transaction or lock. Two transfers running at once both read the same balance and one update overwrites the other: a lost update. Money is created or destroyed.',
@@ -114,7 +114,7 @@
       "  throw new Error('charge failed')",
       '}'
     ],
-    also: { 5: 6 },
+    also: { 2: 6, 5: 6 },
     bad: {
       4: 'No idempotency key and no timeout. If the provider charged the card but the response was lost, the retry charges again: up to five charges for one order.',
       6: 'Immediate retries with no backoff or jitter, on every kind of error. During an outage every client hammers the provider at once, and errors that will never succeed (a declined card) are retried too.'
@@ -184,7 +184,7 @@
       '      - run: npm install && npm test',
       '        env: { NPM_TOKEN: "${{ secrets.NPM_TOKEN }}" }'
     ],
-    also: { 7: 1, 10: 9 },
+    also: { 6: 8, 7: 1, 10: 9 },
     bad: {
       1: 'pull_request_target runs with the base repository\'s secrets, and line 7 checks out the stranger\'s code. Together they let any fork run its own code with your publish token.',
       8: 'A third-party action pinned to a moving branch. Whoever controls that repository, or steals its maintainer\'s account, changes what runs in your pipeline. Pin to a full commit hash. The same goes for the official action on line 6.',

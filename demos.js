@@ -482,7 +482,7 @@
       const step = () => {
         if (i > 0) cells[i - 1].className = 'ok';
         if (i >= cells.length) { clearInterval(timer);
-          cap.innerHTML = !bug && !tests ? '<b>Live, and unchecked</b>Nothing verified this change. It happened to be fine this time. You found out in production, which is the most expensive place to find out.' : bug ? '<b>The bug is in production</b>Nothing checked it on the way. Users find it, it becomes an incident, and your change fail rate and recovery time both get worse. Review alone did not scale to the volume of changes.' : '<b>Live in minutes</b>Small change, every gate green, released to 5% first and then everyone. This is what high deployment frequency with low change fail rate looks like.';
+          cap.innerHTML = !bug && !tests ? '<b>Live, and untested</b>No tests ran on this change. It happened to be fine this time. You found out in production, which is the most expensive place to find out.' : bug ? '<b>The bug is in production</b>Nothing checked it on the way. Users find it, it becomes an incident, and your change fail rate and recovery time both get worse. Review alone did not scale to the volume of changes.' : '<b>Live in minutes</b>Small change, every gate green, released to 5% first and then everyone. This is what high deployment frequency with low change fail rate looks like.';
           if (bug) cells[cells.length - 1].className = 'fail'; return; }
         const skip = !tests && (i === 2 || i === 3);
         if (bug && tests && i === 2) { cells[i].className = 'fail'; clearInterval(timer); cap.innerHTML = '<b>Stopped at unit tests</b>A failing test caught it about two minutes after the push. Nobody was paged and no user saw it. The author fixes it while the context is still in their head. This bug had a test. Tests only catch what they describe, which is why the release to 5% and the monitoring behind it still matter.'; return; }
@@ -739,22 +739,22 @@ ${mine ? '{ "id": 1042, "customer": "Ana",  "total": 180.00 }' : check ? '{ "err
 
   D.riskTier = el => {
     const what = [['copy', 'Text, styling, docs', 0], ['logic', 'Business logic', 1], ['data', 'Data model or migration', 2], ['auth', 'Auth, payments, permissions', 3], ['infra', 'CI, infrastructure, dependencies', 2]];
-    const undo = [['easy', 'Instantly, with a flag or revert', 0], ['deploy', 'With a redeploy', 1], ['hard', 'Not cleanly: data changed or messages sent', 2]];
+    const undo = [['easy', 'Yes: a revert, a flag or a redeploy', 0], ['hard', 'No: data changed, money moved or messages sent', 2]];
     const tiers = [
       ['Automated checks, then a skim', 'CI, an AI review pass and a quick human look are enough. Batch several of these.', 'fine'],
       ['Review the design and the tests', 'Read the tests first: do they state the requirement? Then the parts of the diff that carry the logic.', ''],
-      ['Line-by-line review, run it yourself', 'Read every line, exercise it locally or in staging, and have a second reviewer (a fresh AI session counts as a first pass, a person as the second).', ''],
+      ['Line-by-line review, run it yourself', 'Read every line, exercise it locally or in staging, and run a fresh AI review session as a second pass.', ''],
       ['Line by line, a second person, staged rollout', 'Full review by two people, a rollback plan written before merge, release to a small share first, and watch the dashboards. No agent merges this on its own.', 'warn']
     ];
     el.innerHTML = `<div class="hd">How much human attention does this change need?</div>
       <div class="sliders"><label for="rt-what">What does the change touch?<select id="rt-what">${what.map(w => `<option value="${w[2]}">${w[1]}</option>`).join('')}</select></label>
-      <label for="rt-undo">How easily can it be undone?<select id="rt-undo">${undo.map(w => `<option value="${w[2]}">${w[1]}</option>`).join('')}</select></label>
+      <label for="rt-undo">Can it be undone?<select id="rt-undo">${undo.map(w => `<option value="${w[2]}">${w[1]}</option>`).join('')}</select></label>
       <label for="rt-by">Who wrote it?<select id="rt-by"><option value="0">A person</option><option value="0" data-agent="1">An agent, with tests you reviewed</option><option value="1" data-agent="1">An agent, with tests it wrote itself</option></select></label></div>
       <div class="verdict" aria-live="polite"></div>
-      <figcaption>Risk-tiered review: attention goes where a mistake is expensive or permanent, whoever wrote the change. An agent testing its own code adds a tier because code and tests can share one misunderstanding.</figcaption>`;
+      <figcaption>Risk-tiered review: attention goes where a mistake is expensive or permanent, whoever wrote the change. Anything that can't be undone is tier 4. For anything beyond text, an agent testing its own code adds a tier, because code and tests can share one misunderstanding.</figcaption>`;
     const v = el.querySelector('.verdict');
     function draw() {
-      const g = id => +el.querySelector('#' + id).value, w = g('rt-what'), u = g('rt-undo'), t = w === 0 && u < 2 ? 0 : Math.min(3, w + (u === 2 ? 1 : 0) + g('rt-by'));
+      const g = id => +el.querySelector('#' + id).value, w = g('rt-what'), u = g('rt-undo'), t = u === 2 ? 3 : w === 0 ? 0 : Math.min(3, w + g('rt-by'));
       v.className = 'verdict' + (t === 3 ? ' danger' : '');
       v.innerHTML = `<b>Tier ${t + 1} of 4: ${tiers[t][0]}.</b> ${tiers[t][1]}`;
     }
@@ -932,8 +932,8 @@ ${mine ? '{ "id": 1042, "customer": "Ana",  "total": 180.00 }' : check ? '{ "err
       el.innerHTML = `<div class="hd">Label six answers from a support bot, then check the AI judge against you</div>
         <div class="evals">${items.map((it, k) => `<div class="ev"><p><b>Q:</b> ${esc(it[0])}<br><b>Bot:</b> ${esc(it[1])}<br><span class="src">Source of truth: ${esc(it[2])}</span></p>
           <div class="ctl"><button class="btn" data-k="${k}" data-v="1" aria-pressed="${mine[k] === true}">Pass</button><button class="btn" data-k="${k}" data-v="0" aria-pressed="${mine[k] === false}">Fail</button>
-          ${all ? `<span class="mono">source of truth: ${it[3] ? 'pass' : 'fail'}${mine[k] === it[3] ? '' : ' · <b style="color:var(--bad)">you missed this</b>'} · judge said ${it[4] ? 'pass' : 'fail'}${it[4] === it[3] ? '' : ' · <b style="color:var(--bad)">judge is wrong</b>'}</span>` : ''}</div></div>`).join('')}</div>
-        <div class="verdict${all && agree < items.length ? ' danger' : ''}" aria-live="polite">${all ? `<b>The judge agrees with you on ${agree} of ${items.length}.</b> ${correct === items.length ? 'Your labels match the source of truth. ' : 'You got ' + correct + ' of ' + items.length + ' right against the source of truth: reread the ones marked above. '}The judge passed a fluent answer that contradicted the docs and failed an honest "I don't know". Until you fix its instructions and measure again, its scores mean little. This check, judge against human labels, is what makes an automated eval trustworthy.` : `Label all six (${n} done). Judge each against the source of truth, not against how confident the answer sounds.`}</div>
+          ${all ? `<span class="mono">correct label: ${it[3] ? 'pass' : 'fail'}${mine[k] === it[3] ? '' : ' · <b style="color:var(--bad)">you missed this</b>'} · judge said ${it[4] ? 'pass' : 'fail'}${it[4] === it[3] ? '' : ' · <b style="color:var(--bad)">judge is wrong</b>'}</span>` : ''}</div></div>`).join('')}</div>
+        <div class="verdict${all && agree < items.length ? ' danger' : ''}" aria-live="polite">${all ? `<b>The judge agrees with you on ${agree} of ${items.length}.</b> ${correct === items.length ? 'Your labels match the source of truth. ' : 'You got ' + correct + ' of ' + items.length + ' right against the source of truth: reread the ones marked above. '}The judge passed two fluent answers that contradicted the docs and failed an honest "I don't know". Until you fix its instructions and measure again, its scores mean little. This check, judge against human labels, is what makes an automated eval trustworthy.` : `Label all six (${n} done). Judge each against the source of truth, not against how confident the answer sounds.`}</div>
         <figcaption>A narrow judge with a clear pass or fail rule, validated against your own labels, beats a general "rate this 1 to 10" every time.</figcaption>`;
     }
     el.addEventListener('click', e => { const d = e.target.dataset; if (d.k !== undefined) { mine[d.k] = d.v === '1'; draw(); } });
@@ -946,7 +946,7 @@ ${mine ? '{ "id": 1042, "customer": "Ana",  "total": 180.00 }' : check ? '{ "err
     el.innerHTML = `<div class="hd">How long will the rest of the route take you?</div>
       <div class="sliders"><label for="pl-h">Hours you can give each week<output></output><input type="range" id="pl-h" min="4" max="40" step="1" value="${h0}"></label></div>
       <div class="stats"></div><div class="planrows"></div>
-      <figcaption>An estimate, scaled from 17 hours a week and reduced by the skills you have already ticked in each stop. Product runs alongside the AI stop, so it adds only three weeks, and the last stop is counted as four weeks for a first capstone; specialising continues after it.</figcaption>`;
+      <figcaption>An estimate, scaled from 17 hours a week and reduced by the skills you have already ticked. Product runs alongside the AI stop, so it adds only three weeks. The last stop counts four weeks for a first capstone; specialising continues after it.</figcaption>`;
     const stats = el.querySelector('.stats'), rows = el.querySelector('.planrows');
     function draw() {
       const h = +el.querySelector('#pl-h').value; el.querySelector('output').textContent = h + ' h';
@@ -962,32 +962,32 @@ ${mine ? '{ "id": 1042, "customer": "Ana",  "total": 180.00 }' : check ? '{ "err
   };
 
   D.tshape = (el, ctx) => {
-    const rows = ctx.stages.slice(1, -1).map(st => { const [d, t] = ctx.progress(st); return { st, i: ctx.stages.indexOf(st), p: d / t }; });
-    const best = rows.slice().sort((a, b) => b.p - a.p)[0], any = rows.some(r => r.p > 0);
+    const rows = ctx.stages.slice(1, -1).map(st => { const [d, t] = ctx.progress(st); return { st, p: d / t }; });
+    const top = Math.max(...rows.map(r => r.p)), leaders = rows.filter(r => r.p === top), any = top > 0;
     const W = 720, colW = W / rows.length, H = 250;
-    el.innerHTML = `<div class="hd">Your T so far, from the skills you have ticked</div>
+    el.innerHTML = `<div class="hd">Your breadth so far, from the skills you have ticked</div>
       <div class="scroll"><svg class="dg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar per stop showing the share of its skills you have ticked">
       <line class="edge" x1="0" y1="40" x2="${W}" y2="40"/>
       ${rows.map((r, k) => `<a href="#${r.st.id}"><rect x="${k * colW + 12}" y="40" width="${colW - 24}" height="${Math.max(4, r.p * 170)}" rx="4" fill="var(--l-${r.st.line})" opacity="${r.p ? 1 : 0.25}"/>
         <text x="${k * colW + colW / 2}" y="30" text-anchor="middle" style="font-weight:600">${esc(r.st.short)}</text>
         <text class="sub" x="${k * colW + colW / 2}" y="${58 + Math.max(4, r.p * 170)}" text-anchor="middle">${Math.round(r.p * 100)}%</text></a>`).join('')}</svg></div>
-      <div class="verdict" aria-live="polite">${any ? `Your deepest column so far is <a href="#${best.st.id}"><b>${esc(best.st.title)}</b></a>. A good stem is usually the stop you kept returning to because you enjoyed it, not only the one where you ticked the most.` : 'Nothing ticked yet. As you check off skills at each stop, the bar across the top fills in and one column starts to grow downward. That shape is your T.'}</div>
-      <figcaption>The bar across the top is breadth: every stop at working level. The stem is the one column you take much deeper. Each column links to its stop.</figcaption>`;
+      <div class="verdict" aria-live="polite">${!any ? 'Nothing ticked yet. As you check off skills at each stop, its column grows.' : leaders.length === 1 ? `You are furthest along in <a href="#${leaders[0].st.id}"><b>${esc(leaders[0].st.title)}</b></a>. That is a clue, not a verdict: a good stem is the area you kept returning to because you enjoyed it.` : `${leaders.length} areas are level at ${Math.round(top * 100)}%. The chart can't choose your stem for you. Ask which of them you would read about on a free evening.`}</div>
+      <figcaption>Each column is the share of that stop's skills you have ticked. Together they are the bar of your T: working knowledge everywhere. The stem is what you go on to build in one area, beyond what any checklist here measures. Each column links to its stop.</figcaption>`;
   };
 
   // ---- review the agent's work ----------------------------------------------
   D.flaw = el => {
     const f = (window.PATH_FLAWS || {})[el.dataset.key]; if (!f) { el.remove(); return; }
-    const bad = Object.keys(f.bad).map(Number), also = f.also || {}, found = new Set(), missed = new Set(); let shown = false;
+    const bad = Object.keys(f.bad).map(Number), also = f.also || {}, found = new Set(), missed = new Set(), via = {}; let shown = false;
     function draw() {
       const all = found.size === bad.length;
       el.innerHTML = `<div class="hd">Review the agent's work · find ${bad.length === 1 ? 'the flaw' : 'all ' + bad.length + ' flaws'}</div>
         <p>${esc(f.ask)} <span class="src">Click the line you would flag in review.</span></p>
         <div class="scroll"><div class="codelines" role="group" aria-label="Code to review">${f.code.map((c, k) => {
-          const n = k + 1, hit = found.has(n) || (shown && bad.includes(n));
+          const n = k + 1, hit = found.has(n) || (shown && bad.includes(n)) || (also[n] && via[also[n]] === n);
           return c.trim() === '' ? '<span class="gap"></span>' : `<button data-n="${n}" class="${hit ? 'hit' : missed.has(n) ? 'miss' : ''}" ${hit ? 'aria-pressed="true"' : ''}><i>${n}</i><code>${esc(c)}</code></button>`;
         }).join('')}</div></div>
-        <div class="finds" aria-live="polite">${bad.filter(n => found.has(n) || shown).map(n => `<div class="verdict"><b>Line ${n}.</b> ${esc(f.bad[n])}</div>`).join('')}
+        <div class="finds" aria-live="polite">${bad.filter(n => found.has(n) || shown).map(n => `<div class="verdict"><b>Line ${n}${via[n] ? ' (you flagged line ' + via[n] + ', which is part of the same problem)' : ''}.</b> ${esc(f.bad[n])}</div>`).join('')}
           ${!all && !shown && missed.size ? `<div class="verdict danger">Line ${[...missed].pop()} is not where the problem is. Ask yourself what input, second call or failure would break this code.</div>` : ''}
           ${all || shown ? `<div class="cap"><b>${all ? 'Found.' : 'The answer.'}</b>${esc(f.takeaway)}</div>` : ''}</div>
         <div class="ctl"><output>${found.size} of ${bad.length} found${missed.size ? ' · ' + missed.size + ' wrong guess' + (missed.size > 1 ? 'es' : '') : ''}</output>${all || shown ? '<button class="btn" data-a="reset">Try again</button>' : '<button class="btn" data-a="show">Show me</button>'}</div>`;
@@ -995,9 +995,9 @@ ${mine ? '{ "id": 1042, "customer": "Ana",  "total": 180.00 }' : check ? '{ "err
     el.addEventListener('click', e => {
       const b = e.target.closest('[data-n]'), a = e.target.dataset && e.target.dataset.a;
       if (a === 'show') { shown = true; draw(); return; }
-      if (a === 'reset') { found.clear(); missed.clear(); shown = false; draw(); return; }
+      if (a === 'reset') { found.clear(); missed.clear(); Object.keys(via).forEach(k => delete via[k]); shown = false; draw(); return; }
       if (!b || shown) return;
-      const raw = +b.dataset.n, n = bad.includes(raw) ? raw : also[raw]; if (n) { found.add(n); missed.clear(); } else missed.add(raw);
+      const raw = +b.dataset.n, n = bad.includes(raw) ? raw : also[raw]; if (n) { found.add(n); if (n !== raw) via[n] = raw; missed.clear(); } else missed.add(raw);
       draw();
     });
     draw();
