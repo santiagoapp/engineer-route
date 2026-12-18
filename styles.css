@@ -372,3 +372,47 @@ a.next:hover { color: var(--paper); outline: 3px solid var(--signal); }
   .shell { display: block; } main { padding: 0; } body { background: #fff; }
   figure.demo, .ailab, .project, .q { break-inside: avoid; }
 }
+
+/* ---- AI session player ---- */
+.sess h4, .journey h4 { font-size: 19px; }
+.sess .goal, .journey .goal { color: var(--muted); font-size: 15px; max-width: 70ch; }
+.turns { display: flex; flex-direction: column; gap: 10px; }
+.turn { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; align-items: start; }
+.turn .who { font: 600 11px/2.2 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); text-align: right; }
+.turn .say { background: var(--paper); border: 1px solid var(--rule); border-radius: 4px 12px 12px 12px; padding: 9px 13px; font-size: 15px; min-width: 0; }
+.turn .say pre { margin: 6px 0 2px; background: var(--sunk); border-radius: 8px; padding: 9px 11px; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.turn.you .say { border-color: var(--ink); }
+.turn.you .who { color: var(--ink); }
+.turn.ai .say { background: color-mix(in srgb, var(--line) 9%, var(--paper)); border-color: color-mix(in srgb, var(--line) 40%, var(--rule)); }
+.turn.ai .who { color: var(--line); }
+.turn.run .say { background: var(--sunk); border-style: dashed; }
+.turn.note .say { background: none; border: 0; border-left: 3px solid var(--line); border-radius: 0; padding: 2px 0 2px 12px; font-size: 14.5px; }
+.turn.note .who { color: var(--line); }
+.turn.new { animation: turn-in .35s ease-out; }
+@keyframes turn-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.sess .take { background: color-mix(in srgb, var(--line) 12%, var(--surface)); border-radius: 10px; padding: 11px 14px; font-size: 15px; }
+/* ---- feature journey ---- */
+.jtrack { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); position: relative; }
+.jtrack::before { content: ""; position: absolute; left: 6%; right: 6%; top: 15px; height: 4px; background: var(--rule); border-radius: 2px; }
+.jtrack li { position: relative; display: flex; justify-content: center; }
+.jtrack button { background: none; border: 0; padding: 0 2px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; font: 600 12.5px var(--sans, inherit); color: var(--muted); }
+.jtrack i { font: 700 13px/28px var(--mono); width: 32px; height: 32px; border-radius: 50%; background: var(--surface); border: 2.5px solid var(--rule); color: var(--muted); font-style: normal; transition: transform .25s, background .25s, border-color .25s; }
+.jtrack .done i { border-color: var(--line); color: var(--line); }
+.jtrack .on i { background: var(--line); border-color: var(--line); color: var(--surface); transform: scale(1.18); }
+.jtrack .on { color: var(--ink); }
+.jpanel { display: flex; flex-direction: column; gap: 12px; }
+.jcols, .jio { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.jcols > div, .jio > div { background: var(--paper); border-radius: 10px; padding: 11px 14px; min-width: 0; }
+.jpanel h5 { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--line); margin: 0 0 4px; }
+.jpanel p { font-size: 15px; margin: 0; }
+.jio pre { margin: 0; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; background: none; padding: 0; }
+.jio > div { background: var(--sunk); }
+.jcheck { border-left: 3px solid var(--line); padding-left: 12px; }
+@media (max-width: 880px) {
+  .turn { grid-template-columns: 1fr; gap: 2px; } .turn .who { text-align: left; }
+  .jcols, .jio { grid-template-columns: 1fr; }
+  .jtrack span { display: none; } .jtrack .on span { display: block; position: absolute; top: 38px; white-space: nowrap; } .jtrack { margin-bottom: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .turn.new { animation: none; } .jtrack i { transition: none; } }
+
+@media (min-width: 881px) { .routemap svg { min-width: 0; } }

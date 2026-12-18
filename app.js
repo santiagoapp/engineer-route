@@ -1,11 +1,36 @@
 // Shell: routing, rendering, progress, sync and the tutor.
 (function () {
-  const { overview, stages } = window.PATH, DEMOS = window.PATH_DEMOS, LABS = window.PATH_LABS || {};
+  const { overview, stages } = window.PATH, DEMOS = window.PATH_DEMOS, LABS = window.PATH_LABS || {}, VIS = window.PATH_VIS || {};
   const FLAWS = window.PATH_FLAWS || {};
   const MODES = { coach: ['Coach', 'AI asks, you answer'], spar: ['Sparring partner', 'you build, AI critiques'], build: ['Builder', 'AI builds from your spec, you verify'], adversary: ['Adversary', 'AI sets the trap, you find it'] };
   const KEY = 'engineer-route.v1';
   const state = { v: 1, done: {}, quiz: {}, skill: {} };
   const $ = (s, r = document) => r.querySelector(s);
+  // Diagrams are styled by the stylesheet. Copy the essentials onto the elements too, so they
+  // stay legible where the stylesheet is dropped (reader modes, copy and paste, feed readers).
+  const rgb = c => { const m = (c || '').match(/-?[\d.]+/g); if (!m) return null; const v = m.slice(0, 3).map(Number); return /^color\(/.test(c) ? v.map(x => x * 255) : v; };
+  const grey = c => { const v = rgb(c); return !v || Math.max(...v) - Math.min(...v) < 30; };
+  function hardenSvg(svg) {
+    const els = [...svg.querySelectorAll('rect,circle,ellipse,path,line,polyline,polygon,text')];
+    const want = els.map(n => {
+      const cs = getComputedStyle(n), text = n.tagName === 'text', o = {};
+      if (text) { o.fill = grey(cs.fill) ? 'currentColor' : cs.fill; o['font-size'] = cs.fontSize; }
+      else {
+        const noStroke = cs.stroke === 'none';
+        o.fill = cs.fill === 'none' ? 'none' : grey(cs.fill) ? (noStroke ? 'currentColor' : 'none') : cs.fill;
+        o.stroke = noStroke ? 'none' : grey(cs.stroke) ? 'currentColor' : cs.stroke;
+        o['stroke-width'] = cs.strokeWidth;
+      }
+      return [cs.fill, cs.stroke, o];
+    });
+    els.forEach((n, k) => { const o = want[k][2]; for (const a in o) if (!n.hasAttribute(a)) { n.setAttribute(a, o[a]); n.dataset.h = (n.dataset.h || '') + a + ' '; } if (n.tagName === 'text') n.style.fontSize = o['font-size']; });
+    // An attribute must never change what the stylesheet draws: undo any that did.
+    els.forEach((n, k) => { if (!n.dataset.h) return; const cs = getComputedStyle(n); if (cs.fill !== want[k][0] || cs.stroke !== want[k][1]) n.dataset.h.trim().split(' ').forEach(a => { if (a !== 'font-size') n.removeAttribute(a); }); });
+  }
+  let hardenT = 0;
+  function harden(root) { try { root.querySelectorAll('svg').forEach(hardenSvg); } catch (e) { /* cosmetic only */ } }
+  if (window.MutationObserver) new MutationObserver(() => { clearTimeout(hardenT); hardenT = setTimeout(() => harden(document.getElementById('view')), 120); }).observe(document.documentElement, { childList: true, subtree: true });
+
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let cleanups = [], remoteDoc = null, saveTimer = null, current = null, tutorSend = null, pendingJump = null;
 
@@ -104,6 +129,7 @@
         <p class="lede">Agents made producing code cheap. The market now pays for what surrounds the code: knowing how software works, checking that it is right, keeping it secure, and deciding what is worth building. This route takes you through those skills in order: ${stages.length} stops, ${stages.reduce((a, x) => a + x.lessons.length, 0)} lessons, and a hands-on AI lab in every one. Plan on roughly 14 to 19 months at 15 to 20 hours a week.</p></header>
       <div class="routemap">${routeMapSvg()}</div>
       ${nx ? `<a class="next" href="#${nx.st.id}"><span class="eyebrow">${nx.started ? 'Continue where you left off' : 'Your first step'}</span><b>Stop ${nx.i} · ${esc(nx.st.title)}</b><span>Next skill: ${esc(nx.todo)}</span></a>` : '<div class="next"><span class="eyebrow">Route complete</span><b>Every skill is checked off.</b><span>Keep the weekly cadence from the last stop.</span></div>'}
+      <section class="block"><h2><small>See it first</small>How a product gets built now</h2><figure class="demo" data-demo="journey"></figure></section>
       <section class="block" style="max-width:760px"><h2><small>Start here</small>How to use this guide</h2>
         <ol class="rules">${o.start.map(s => `<li><div><b>${s[0]}.</b> ${s[1]}</div></li>`).join('')}</ol></section>
       <section class="block" style="max-width:760px"><h2><small>Looking for something?</small>Find a lesson</h2>
@@ -151,7 +177,7 @@
         <h1>${esc(st.title)}</h1><p class="lede">${esc(st.tagline)}</p>
         <nav class="toc" aria-label="On this stop">${st.lessons.map((l, k) => `<a href="#" data-jump="l-${l.id}">${k + 1}. ${esc(l.title)}</a>`).join('')}</nav></header>
       <section class="block"><h2><small>Why this stop</small>Why it matters now</h2><div class="prose">${st.why}</div></section>
-      ${st.lessons.map((l, k) => `<article class="lesson" id="l-${l.id}"><h3><span>${i}.${k + 1}</span>${esc(l.title)}</h3><div class="prose">${l.body}</div>${l.demo ? `<figure class="demo" data-demo="${l.demo}"></figure>` : ''}${FLAWS[st.id + '/' + l.id] ? `<figure class="demo" data-demo="flaw" data-key="${st.id}/${l.id}"></figure>` : ''}${renderLab(st, l)}</article>`).join('')}
+      ${st.lessons.map((l, k) => `<article class="lesson" id="l-${l.id}"><h3><span>${i}.${k + 1}</span>${esc(l.title)}</h3><div class="prose">${l.body}</div>${l.demo ? `<figure class="demo" data-demo="${l.demo}"></figure>` : ''}${VIS[st.id + '/' + l.id] ? `<figure class="demo" data-demo="${VIS[st.id + '/' + l.id]}" data-key="${st.id}/${l.id}"></figure>` : ''}${FLAWS[st.id + '/' + l.id] ? `<figure class="demo" data-demo="flaw" data-key="${st.id}/${l.id}"></figure>` : ''}${renderLab(st, l)}</article>`).join('')}
       <aside class="callout"><h3>Using AI at this stop: ${esc(st.ai)}</h3><div class="cols"><div class="do"><h4>Do</h4><ul>${st.aiDo.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="dont"><h4>Avoid</h4><ul>${st.aiDont.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div></aside>
       <section class="project"><span class="eyebrow">Milestone project</span><h3>${esc(st.project.title)}</h3><p>${esc(st.project.brief)}</p><ul>${st.project.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p><b>Exit check, unaided:</b> ${esc(st.exit)}</p></section>
       <section class="block"><h2><small>Track it</small>Can you do this without an assistant?</h2><ul class="checks">${st.checklist.map(c => `<li><label><input type="checkbox" id="ck-${st.id}-${c[0]}" data-ck="${key(st, c[0])}" ${state.done[key(st, c[0])] ? 'checked' : ''}><span>${esc(c[1])}</span></label></li>`).join('')}</ul></section>
@@ -234,6 +260,7 @@
         if (typeof c === 'function') cleanups.push(c);
       } catch (e) { el.remove(); }
     });
+    harden(main);
     paintRail();
     if (!keepScroll) window.scrollTo(0, 0);
     if (pendingJump) { const t = document.getElementById(pendingJump); pendingJump = null; if (t) t.scrollIntoView(); }

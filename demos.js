@@ -1004,4 +1004,5 @@ ${mine ? '{ "id": 1042, "customer": "Ana",  "total": 180.00 }' : check ? '{ "err
   };
 
   window.PATH_DEMOS = D;
+  window.PATH_FLOW = flow;
 })();
