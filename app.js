@@ -7,7 +7,7 @@
   const state = { v: 1, done: {}, quiz: {}, skill: {} };
   const $ = (s, r = document) => r.querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  let cleanups = [], remoteDoc = null, saveTimer = null, current = null, tutorSend = null;
+  let cleanups = [], remoteDoc = null, saveTimer = null, current = null, tutorSend = null, pendingJump = null;
 
   // ---------------------------------------------------------------- state
   function merge(s) {
@@ -53,6 +53,8 @@
     const h = $('.stop[data-id="map"]'); if (h) { h.removeAttribute('aria-current'); if (current === 'map') h.setAttribute('aria-current', 'page'); }
     $('#overall-bar').style.width = (T ? D / T * 100 : 0) + '%';
     $('#overall-text').textContent = `${D} of ${T} skills checked off`;
+    const labKeys = Object.keys(LABS), labsDone = labKeys.filter(k => state.done['lab/' + k]).length;
+    $('#labs-text').textContent = `${labsDone} of ${labKeys.length} AI labs done`;
   }
   function buildRail() {
     $('#stops').innerHTML = `<li><a class="stop" data-id="map" href="#map" style="--line:var(--l-start)"><span class="roundel"><b>◎</b></span><span class="t"><b>Route map</b><small>start here</small></span></a></li>` +
@@ -104,6 +106,9 @@
       ${nx ? `<a class="next" href="#${nx.st.id}"><span class="eyebrow">${nx.started ? 'Continue where you left off' : 'Your first step'}</span><b>Stop ${nx.i} · ${esc(nx.st.title)}</b><span>Next skill: ${esc(nx.todo)}</span></a>` : '<div class="next"><span class="eyebrow">Route complete</span><b>Every skill is checked off.</b><span>Keep the weekly cadence from the last stop.</span></div>'}
       <section class="block" style="max-width:760px"><h2><small>Start here</small>How to use this guide</h2>
         <ol class="rules">${o.start.map(s => `<li><div><b>${s[0]}.</b> ${s[1]}</div></li>`).join('')}</ol></section>
+      <section class="block" style="max-width:760px"><h2><small>Looking for something?</small>Find a lesson</h2>
+        <div class="ctl"><label for="find-q" style="flex:1">Search ${stages.reduce((a, x) => a + x.lessons.length, 0)} lessons <input type="text" id="find-q" placeholder="for example: index, prompt injection, retention" autocomplete="off" style="flex:1;min-width:0"></label></div>
+        <ul class="res" id="find-out" aria-live="polite"></ul></section>
       <section class="block"><h2><small>AI in every lesson</small>Four ways to work with it</h2>
         <p style="max-width:760px">You use AI at every stop, from the first day. What changes is who does the thinking. Each lab is marked with one of four modes, and the route moves from mostly Coach at the start to mostly Builder at the end.</p>
         <div class="cards">${o.modes.map(m => `<div class="fact"><span class="eyebrow">${m[2]}</span><span class="n" style="font-size:26px">${m[1]}</span><p>${m[3]}</p></div>`).join('')}</div></section>
@@ -161,7 +166,8 @@
       <h4>${esc(lab.title)}</h4><ol>${lab.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
       <div class="prompt"><div class="prompt-bar"><span>Prompt to adapt</span><button class="btn copy" data-copy>Copy</button></div><pre>${esc(lab.prompt)}</pre></div>
       <p class="verify"><b>You verify:</b> ${esc(lab.check)}</p>
-      <div class="ctl"><button class="btn" data-labtutor="${st.id}/${l.id}" hidden>Walk me through this lab</button></div></section>`;
+      <div class="ctl"><label class="labdone"><input type="checkbox" id="lab-${st.id}-${l.id}" data-ck="lab/${st.id}/${l.id}" ${state.done['lab/' + st.id + '/' + l.id] ? 'checked' : ''}> I did this lab and ran the check</label>
+      <button class="btn" data-labtutor="${st.id}/${l.id}" hidden>Walk me through this lab</button></div></section>`;
   }
   function renderQ(st, q) {
     const got = state.quiz[key(st, q.id)], answered = got !== undefined;
@@ -222,6 +228,7 @@
     });
     paintRail();
     if (!keepScroll) window.scrollTo(0, 0);
+    if (pendingJump) { const t = document.getElementById(pendingJump); pendingJump = null; if (t) t.scrollIntoView(); }
     const cur = $('.stop[aria-current]'); if (cur && cur.scrollIntoView && innerWidth <= 880) cur.scrollIntoView({ inline: 'center', block: 'nearest' });
     if (st) initTutor(st);
   }
@@ -233,6 +240,8 @@
   document.addEventListener('click', e => {
     const j = e.target.closest('[data-jump]');
     if (j) { e.preventDefault(); const t = document.getElementById(j.dataset.jump); if (t) t.scrollIntoView(); return; }
+    const go = e.target.closest('[data-goto]');
+    if (go) pendingJump = go.dataset.goto;
     const lt = e.target.closest('[data-labtutor]');
     if (lt) { if (tutorSend) tutorSend(lt.dataset.labtutor); return; }
     const cp = e.target.closest('[data-copy]');
@@ -247,6 +256,15 @@
     state.quiz[k] = +o.dataset.opt; save();
     const st = stages.find(s => k.startsWith(s.id + '/')), q = st.quiz.find(x => key(st, x.id) === k);
     box.outerHTML = renderQ(st, q);
+  });
+  let INDEX = null;
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'find-q') return;
+    INDEX = INDEX || stages.flatMap((st, i) => st.lessons.map((l, k) => ({ st, i, l, k, text: (l.title + ' ' + l.body.replace(/<[^>]+>/g, ' ') + ' ' + ((LABS[st.id + '/' + l.id] || {}).title || '')).toLowerCase() })));
+    const q = e.target.value.trim().toLowerCase(), out = $('#find-out');
+    if (q.length < 2) { out.innerHTML = ''; return; }
+    const hits = INDEX.filter(x => x.text.includes(q)).sort((a, b) => (b.l.title.toLowerCase().includes(q) ? 1 : 0) - (a.l.title.toLowerCase().includes(q) ? 1 : 0)).slice(0, 10);
+    out.innerHTML = hits.length ? hits.map(x => `<li><div><a href="#${x.st.id}" data-goto="l-${x.l.id}"><b>${esc(x.l.title)}</b></a></div><span>Stop ${x.i} · ${esc(x.st.title)} · lesson ${x.k + 1}</span></li>`).join('') : '<li><span>No lesson mentions that. Try the <a href="#glossary">glossary</a>.</span></li>';
   });
   document.addEventListener('input', e => {
     if (e.target.id !== 'gl-q') return;
