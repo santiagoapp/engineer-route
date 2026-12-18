@@ -247,5 +247,71 @@
     takeaway: 'An agent will give you the chart you asked for. Deciding which chart could prove you wrong is your job.'
   };
 
+  F['building/concurrency'] = {
+    ask: 'An agent wrote "claim a coupon". Each coupon may be claimed once. It passes its test. Find what breaks when two people click at the same moment.',
+    code: [
+      'async function claimCoupon(userId, code) {',
+      '  const coupon = await db.coupons.findOne({ code })',
+      "  if (!coupon || coupon.claimedBy) throw new Error('not available')",
+      '  await db.coupons.update({ code }, { claimedBy: userId })',
+      '  return coupon',
+      '}'
+    ],
+    also: { 3: 4 },
+    bad: { 4: 'Check on line 3, write on line 4, with a gap between them. Two requests both see an unclaimed coupon and both write. The second silently overwrites the first, and both users are told they won. Make it one atomic update: set claimedBy where code matches AND claimedBy is empty, then check that exactly one row changed.' },
+    takeaway: 'Check-then-act is the most common race in generated code. The fix is to let the database check and write in a single step.'
+  };
+
+  F['quality/gaming'] = {
+    ask: 'You asked an agent to "get the build green". This is its diff: lines starting with + were added, lines starting with - were removed. Find three shortcuts.',
+    code: [
+      '  def test_invoice_total_includes_tax():',
+      '      invoice = make_invoice(net=10000, tax_rate=21)',
+      '-     assert invoice.total == 12100',
+      '+     assert invoice.total > 0',
+      '',
+      '+ @pytest.mark.skip(reason="flaky")',
+      '  def test_refund_restores_stock():',
+      '',
+      '  def send_receipt(order):',
+      '+     try:',
+      '          mailer.send(order.email, render(order))',
+      '+     except Exception:',
+      '+         pass'
+    ],
+    also: { 3: 4, 10: 12, 13: 12 },
+    bad: {
+      4: 'The assertion was weakened from an exact amount to "greater than zero". The test still runs and still passes, and it now protects nothing.',
+      6: 'A failing test was marked as skipped and labelled flaky, with no evidence that it is. The bug it was reporting is still there.',
+      12: 'A new catch-all that swallows every error from sending the receipt. The failure disappears from the build and from production logs, and customers silently stop getting receipts.'
+    },
+    takeaway: 'None of these changed the behaviour you asked about. Read changes to tests and error handling first, and protect test files with a rule the agent can\'t edit around.'
+  };
+
+  F['building/frontend'] = {
+    ask: 'A generated sign-up form. It looks right in the browser. Find three things a real user or attacker would trip over.',
+    code: [
+      '<form onsubmit="save(event)">',
+      '  <input type="text" placeholder="Email">',
+      '  <div class="btn" onclick="save(event)">Create account</div>',
+      '</form>',
+      '<script>',
+      '  async function save(e) {',
+      '    e.preventDefault()',
+      "    if (!email.value.includes('@')) return showError('Invalid email')",
+      "    await fetch('/api/signup', { method: 'POST', body: JSON.stringify({ email: email.value }) })",
+      "    location.href = '/welcome'",
+      '  }',
+      '</script>'
+    ],
+    also: { 8: 9 },
+    bad: {
+      2: 'No label, only a placeholder, which vanishes on typing and is not reliably announced by screen readers. It should be type="email" with a visible label tied to it.',
+      3: 'A div dressed as a button. It can\'t be reached or pressed with the keyboard and is invisible to assistive technology. Use a real button element.',
+      9: 'The only validation is in the browser, and the response is never checked. If the server rejects the email or is down, the user is sent to the welcome page anyway. Validate on the server and handle the failure.'
+    },
+    takeaway: 'Generated interfaces tend to ship the ideal path for a mouse user. Try the keyboard, a failed request and a screen reader before you call it done.'
+  };
+
   window.PATH_FLAWS = F;
 })();
