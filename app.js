@@ -7,7 +7,7 @@
   const state = { v: 1, done: {}, quiz: {}, skill: {} };
   const $ = (s, r = document) => r.querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  let cleanups = [], remoteDoc = null, saveTimer = null, current = null;
+  let cleanups = [], remoteDoc = null, saveTimer = null, current = null, tutorSend = null;
 
   // ---------------------------------------------------------------- state
   function merge(s) {
@@ -117,6 +117,7 @@
         <p>One principle runs through the whole route: <strong>hand over more as your ability to check the result grows.</strong> AI is always on. In early stops it coaches and tests you; in later stops agents do most of the building while you specify, review and verify.</p>
         <ol class="rules">${o.rules.map(s => `<li><div><b>${s[0]}</b> ${s[1]}</div></li>`).join('')}</ol></section>
       <section class="block"><h2><small>Find your stop</small>Rate yourself, unaided</h2><figure class="demo" data-demo="radar"></figure></section>
+      <section class="block"><h2><small>Your pace</small>Plan the rest of the route</h2><figure class="demo" data-demo="planner"></figure></section>
       <section class="block"><h2><small>Timetable</small>The route at a glance</h2>
         <div class="tablewrap"><table class="plan"><tr><th>Stop</th><th>Time</th><th>How to use AI here</th><th>You leave when</th></tr>
         ${stages.map((st, i) => `<tr><td><a href="#${st.id}"><b>${i} · ${esc(st.title)}</b></a></td><td class="num">${esc(st.time)}</td><td>${esc(st.ai)}</td><td>${esc(st.exit)}</td></tr>`).join('')}</table></div>
@@ -159,7 +160,8 @@
     return `<section class="ailab" data-mode="${lab.mode}"><div class="lab-top"><span class="pill solid">AI lab</span><span class="lab-mode"><b>${m[0]}</b> · ${m[1]}</span></div>
       <h4>${esc(lab.title)}</h4><ol>${lab.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
       <div class="prompt"><div class="prompt-bar"><span>Prompt to adapt</span><button class="btn copy" data-copy>Copy</button></div><pre>${esc(lab.prompt)}</pre></div>
-      <p class="verify"><b>You verify:</b> ${esc(lab.check)}</p></section>`;
+      <p class="verify"><b>You verify:</b> ${esc(lab.check)}</p>
+      <div class="ctl"><button class="btn" data-labtutor="${st.id}/${l.id}" hidden>Walk me through this lab</button></div></section>`;
   }
   function renderQ(st, q) {
     const got = state.quiz[key(st, q.id)], answered = got !== undefined;
@@ -172,6 +174,7 @@
     let sample; try { sample = await window.claude.use('sample'); } catch (e) { return; }
     if (!sample || current !== st.id) return;
     box.hidden = false;
+    document.querySelectorAll('[data-labtutor]').forEach(b => { b.hidden = false; });
     const log = $('.log', box), ta = $('textarea', box), msgs = []; let busy = false, ctl = null;
     cleanups.push(() => ctl && ctl.abort());
     const add = (role, text) => { const d = document.createElement('div'); d.className = 'msg ' + (role === 'user' ? 'u' : 'a'); d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
@@ -191,6 +194,12 @@
       }
       busy = false;
     }
+    tutorSend = k => {
+      const lab = LABS[k]; if (!lab) return;
+      box.scrollIntoView({ block: 'center' });
+      send(`I want to do the AI lab "${lab.title}" (${(MODES[lab.mode] || MODES.coach)[0]} mode). Its steps: ${lab.steps.join(' ')} I verify by: ${lab.check} Walk me through it one step at a time. Start by asking what I have ready, and do not do the work for me.`);
+    };
+    cleanups.push(() => { tutorSend = null; });
     box.addEventListener('click', e => { const q = e.target.dataset && e.target.dataset.ask; if (q) send(q); });
     $('form', box).addEventListener('submit', e => { e.preventDefault(); const v = ta.value; ta.value = ''; send(v); });
   }
@@ -207,7 +216,7 @@
     main.querySelectorAll('[data-demo]').forEach(el => {
       const fn = DEMOS[el.dataset.demo]; if (!fn) { el.remove(); return; }
       try {
-        const c = fn(el, { state, save, axes: stages.slice(1, -1).map(s => ({ id: s.id, label: s.title, short: s.short })) });
+        const c = fn(el, { state, save, stages, progress: stageProgress, axes: stages.slice(1, -1).map(s => ({ id: s.id, label: s.title, short: s.short })) });
         if (typeof c === 'function') cleanups.push(c);
       } catch (e) { el.remove(); }
     });
@@ -224,6 +233,8 @@
   document.addEventListener('click', e => {
     const j = e.target.closest('[data-jump]');
     if (j) { e.preventDefault(); const t = document.getElementById(j.dataset.jump); if (t) t.scrollIntoView(); return; }
+    const lt = e.target.closest('[data-labtutor]');
+    if (lt) { if (tutorSend) tutorSend(lt.dataset.labtutor); return; }
     const cp = e.target.closest('[data-copy]');
     if (cp) {
       const txt = cp.closest('.prompt').querySelector('pre').textContent;

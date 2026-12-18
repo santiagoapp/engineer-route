@@ -341,3 +341,16 @@ a.next:hover { color: var(--paper); outline: 3px solid var(--signal); }
 .gloss dt { font: 700 17px var(--display); }
 .gloss dd { margin: 2px 0 0; font-size: 15px; }
 .gloss dd a { font: 600 12px var(--mono); white-space: nowrap; margin-left: 4px; }
+
+.evals { display: grid; gap: 10px; }
+.ev { background: var(--paper); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.ev p { font-size: 15px; }
+.planrows { display: grid; gap: 6px; }
+.planrows .r { display: grid; grid-template-columns: 150px 1fr 110px; gap: 10px; align-items: center; text-decoration: none; font-size: 14px; }
+.planrows .r b { font-weight: 600; }
+.planrows .tr { height: 14px; background: var(--sunk); border-radius: 4px; overflow: hidden; }
+.planrows .tr i { display: block; height: 100%; background: var(--line); border-radius: 4px; }
+.planrows .r span:last-child { font: 500 12.5px var(--mono); color: var(--muted); text-align: right; }
+@media (max-width: 880px) { .planrows .r { grid-template-columns: 110px 1fr 84px; } }
+
+.ailab .ctl:has([hidden]) { display: none; }

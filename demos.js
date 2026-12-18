@@ -815,6 +815,152 @@ ${mine ? '{ "id": 1042, "customer": "Ana",  "total": 180.00 }' : check ? '{ "err
     el.addEventListener('input', draw); draw();
   };
 
+  // ---- more hands-on ------------------------------------------------------
+  D.modePicker = el => {
+    const M = { coach: 'Coach', spar: 'Sparring partner', build: 'Builder', adversary: 'Adversary' };
+    const Q = [
+      ['You are meeting recursion for the first time and an exercise has you stuck after 25 minutes.', 'coach', 'New material: ask for one hint and a question back. A finished solution here costs you the skill.'],
+      ['You wrote a database schema for your app and want to know if it holds up.', 'spar', 'You made it, so have the model attack it: which invalid states does it allow? It should not rewrite it.'],
+      ['You need 40 CRUD endpoints that follow a pattern you have already built and tested twice.', 'build', 'You have mastered this and can verify it. Write the spec, give the check, review the diff.'],
+      ['You want to get better at catching bugs in code review.', 'adversary', 'Have the model plant bugs or write subtly flawed code, and practise finding them.'],
+      ['A production query is slow and you have never read a query plan.', 'coach', 'You can\'t verify a fix you don\'t understand. Learn to read the plan with the model questioning you, then fix it.'],
+      ['You have a written spec with acceptance criteria and a green test suite, and the task is a well-understood refactor.', 'build', 'A spec plus a check is exactly when delegation is safe.'],
+      ['You are preparing for a system design interview next week.', 'adversary', 'Let the model play the interviewer and press on your weak answers.'],
+      ['You drafted a design document and are about to send it to your team.', 'spar', 'Ask the model to read it as a skeptical reviewer and find what you glossed over.']
+    ];
+    let i = 0, right = 0, picked = null;
+    function draw() {
+      const q = Q[i], done = i >= Q.length;
+      el.innerHTML = done ? `<div class="hd">Which mode? Result</div><div class="cap"><b>${right} of ${Q.length} on the first try</b>The rule behind every answer: the less you can verify the result yourself, the more the thinking has to stay with you.</div><div class="ctl"><button class="btn" data-a="again">Play again</button></div>`
+        : `<div class="hd">Which mode would you use? · ${i + 1} of ${Q.length}</div><p style="font-size:17px">${esc(q[0])}</p>
+        <div class="ctl">${Object.keys(M).map(k => `<button class="btn" data-m="${k}" ${picked ? 'disabled' : ''} aria-pressed="${picked && k === q[1]}">${M[k]}</button>`).join('')}</div>
+        <div class="verdict${picked && picked !== q[1] ? ' danger' : ''}" aria-live="polite">${picked ? `<b>${picked === q[1] ? 'Yes.' : 'Better: ' + M[q[1]] + '.'}</b> ${esc(q[2])}` : 'Coach: AI asks, you answer. Sparring partner: you build, AI critiques. Builder: AI builds, you verify. Adversary: AI sets the trap.'}</div>
+        <div class="ctl">${picked ? '<button class="btn primary" data-a="next">Next situation</button>' : ''}</div>`;
+    }
+    el.addEventListener('click', e => {
+      const d = e.target.dataset || {};
+      if (d.m && !picked) { picked = d.m; if (picked === Q[i][1]) right++; draw(); }
+      if (d.a === 'next') { i++; picked = null; draw(); }
+      if (d.a === 'again') { i = 0; right = 0; picked = null; draw(); }
+    });
+    draw();
+  };
+
+  D.bisect = el => {
+    const N = 32; let bad, lo, hi, tested, tests, over;
+    function reset() { bad = 3 + Math.floor(Math.random() * (N - 4)); lo = 0; hi = N - 1; tested = {}; tests = 0; over = false; tested[0] = 'ok'; tested[N - 1] = 'bad'; draw(); }
+    function draw() {
+      el.innerHTML = `<div class="hd">It worked 32 commits ago. It is broken now. Find the commit that broke it.</div>
+        <div class="cells" style="grid-template-columns:repeat(16,minmax(0,1fr))">${Array.from({ length: N }, (_, k) => `<b data-k="${k}" class="${over && k === bad ? 'tgt hit' : tested[k] === 'ok' ? 'seen' : tested[k] === 'bad' ? 'cur' : ''}" title="commit ${k + 1}">${tested[k] === 'ok' ? '✓' : tested[k] === 'bad' ? '✕' : k + 1}</b>`).join('')}</div>
+        <div class="verdict${over && tests > 5 ? ' danger' : ''}" aria-live="polite">${over ? `<b>Commit ${bad + 1} introduced the bug. You ran ${tests} test${tests === 1 ? '' : 's'}.</b> ${tests <= 5 ? 'Halving the range each time needs at most 5 for 32 commits. This is binary search, and <code>git bisect</code> automates it.' : 'Testing the middle of the unknown range each time needs at most 5. Try again and always click halfway between the last ✓ and the first ✕.'}` : `Click a commit to run the tests on it. ✓ passes, ✕ fails. Tests run: <b>${tests}</b>. The first bad commit is somewhere after the last ✓.`}</div>
+        <div class="ctl"><button class="btn" data-a="reset">New bug</button></div>
+        <figcaption>The same halving idea as binary search, applied to history. An agent can run the bisect for you in seconds; knowing that it exists and what it proves is your part.</figcaption>`;
+    }
+    el.addEventListener('click', e => {
+      if (e.target.dataset.a === 'reset') { reset(); return; }
+      const k = e.target.dataset.k; if (k === undefined || over || tested[k]) return;
+      tests++; tested[k] = +k >= bad ? 'bad' : 'ok';
+      for (let j = 0; j < N; j++) { if (tested[j] === 'ok') lo = Math.max(lo, j); }
+      hi = Math.min(...Object.keys(tested).filter(j => tested[j] === 'bad').map(Number));
+      if (hi - lo === 1) over = true;
+      draw();
+    });
+    reset();
+  };
+
+  D.gitGraph = el => {
+    const steps = [
+      { t: 'Three commits on main', x: 'Each commit is a snapshot of the whole project that points to its parent. <code>main</code> is just a label on the newest one.', c: [[0, 0], [1, 0], [2, 0]], e: [[0, 1], [1, 2]], l: { main: 2 } },
+      { t: 'Create a branch', x: '<code>git switch -c feature</code> adds a second label on the same commit. Nothing is copied. This is why branches are cheap.', c: [[0, 0], [1, 0], [2, 0]], e: [[0, 1], [1, 2]], l: { main: 2, feature: 2 } },
+      { t: 'Commit on the branch', x: 'New commits move only the label you are on. <code>main</code> stays put, so your experiment can\'t break it. Give each coding agent task its own branch for the same reason.', c: [[0, 0], [1, 0], [2, 0], [3, 1], [4, 1]], e: [[0, 1], [1, 2], [2, 3], [3, 4]], l: { main: 2, feature: 4 } },
+      { t: 'Meanwhile, main moves', x: 'A teammate, or another agent, merges something. The histories have now diverged from commit 3.', c: [[0, 0], [1, 0], [2, 0], [3, 1], [4, 1], [3, 0]], e: [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5]], l: { main: 5, feature: 4 } },
+      { t: 'Merge', x: 'A merge commit has two parents and combines both lines of work. If both sides changed the same lines, Git stops and asks you: that is a conflict, and resolving it means understanding both changes.', c: [[0, 0], [1, 0], [2, 0], [3, 1], [4, 1], [3, 0], [5, 0]], e: [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5], [5, 6], [4, 6]], l: { main: 6, feature: 4 } },
+      { t: 'Undo safely', x: '<code>git revert</code> adds a new commit that reverses an earlier one. History is kept, so it is safe on shared branches. Small commits make this precise: you undo one change, not a day of work.', c: [[0, 0], [1, 0], [2, 0], [3, 1], [4, 1], [3, 0], [5, 0], [6, 0]], e: [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5], [5, 6], [4, 6], [6, 7]], l: { main: 7, feature: 4 }, rv: 7 }
+    ];
+    let i = 0;
+    function draw() {
+      const s = steps[i], X = k => 60 + k * 90, Y = r => 50 + r * 70;
+      let h = '';
+      s.e.forEach(([a, b]) => h += `<line class="edge" style="opacity:1" x1="${X(s.c[a][0])}" y1="${Y(s.c[a][1])}" x2="${X(s.c[b][0])}" y2="${Y(s.c[b][1])}"/>`);
+      s.c.forEach((c, k) => h += `<circle cx="${X(c[0])}" cy="${Y(c[1])}" r="13" class="box${k === s.c.length - 1 && i > 1 ? ' on' : ''}"/><text x="${X(c[0])}" y="${Y(c[1]) + 4}" text-anchor="middle">${k === s.rv ? '↺' : k + 1}</text>`);
+      const at = {}; Object.entries(s.l).forEach(([name, k]) => { (at[k] = at[k] || []).push(name); });
+      Object.entries(at).forEach(([k, names]) => names.forEach((name, j) => { const c = s.c[k]; const y = c[1] === 0 ? Y(0) - 24 - j * 16 : Y(1) + 34; h += `<text x="${X(c[0])}" y="${y}" text-anchor="middle" style="font-weight:600;fill:${name === 'main' ? 'var(--line)' : 'var(--signal)'}">${name}</text>`; }));
+      el.innerHTML = `<div class="hd">How Git thinks, in six steps</div><div class="scroll"><svg class="dg" viewBox="0 0 760 170" role="img" aria-label="Commit graph: ${esc(s.t)}">${h}</svg></div>
+        <div class="cap" aria-live="polite"><b>${s.t}</b>${s.x}</div>
+        <div class="ctl"><button class="btn" data-a="p" ${i === 0 ? 'disabled' : ''}>Back</button><button class="btn primary" data-a="n" ${i === steps.length - 1 ? 'disabled' : ''}>Next step</button><output>${i + 1} / ${steps.length}</output></div>`;
+    }
+    el.addEventListener('click', e => { const a = e.target.dataset.a; if (a === 'p') i--; if (a === 'n') i++; if (a) draw(); });
+    draw();
+  };
+
+  D.retention = el => {
+    let mode = 'leaky';
+    const W = 640, H = 240, L = 44, B = 200, T = 18, R = 620;
+    const x = w => L + (R - L) * w / 12, y = r => B - (B - T) * r;
+    const curve = (floor, k) => Array.from({ length: 13 }, (_, w) => floor + (1 - floor) * Math.exp(-w * k));
+    function draw() {
+      const cohorts = mode === 'leaky' ? [curve(0, 0.42), curve(0, 0.38), curve(0.01, 0.4)] : [curve(0.22, 0.6), curve(0.28, 0.6), curve(0.34, 0.62)];
+      const last = cohorts[2][12];
+      el.innerHTML = `<div class="hd">Two products with identical sign-up growth</div>
+        <div class="ctl"><button class="btn" data-m="leaky" aria-pressed="${mode === 'leaky'}">Product A</button><button class="btn" data-m="sticky" aria-pressed="${mode === 'sticky'}">Product B</button></div>
+        <div class="scroll"><svg class="dg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly cohort retention curves over twelve weeks">
+        <line class="edge" x1="${L}" y1="${B}" x2="${R}" y2="${B}"/><line class="edge" x1="${L}" y1="${T}" x2="${L}" y2="${B}"/>
+        <text class="sub" x="${L - 6}" y="${T + 4}" text-anchor="end">100%</text><text class="sub" x="${L - 6}" y="${B + 4}" text-anchor="end">0</text>
+        ${[0, 4, 8, 12].map(w => `<text class="sub" x="${x(w)}" y="${B + 18}" text-anchor="middle">week ${w}</text>`).join('')}
+        ${cohorts.map((c, k) => `<polyline points="${c.map((r, w) => x(w).toFixed(1) + ',' + y(r).toFixed(1)).join(' ')}" fill="none" stroke="var(--line)" stroke-width="${k === 2 ? 3 : 1.6}" opacity="${k === 2 ? 1 : 0.45}"/>`).join('')}
+        <circle cx="${x(12)}" cy="${y(last)}" r="5" fill="var(--line)"/><text x="${x(12) - 10}" y="${y(last) - 10}" text-anchor="end">${Math.round(last * 100)}% still active at week 12</text></svg></div>
+        <div class="verdict${mode === 'leaky' ? ' danger' : ''}" aria-live="polite">${mode === 'leaky' ? '<b>A leaky bucket.</b> Every cohort decays to nothing. People try it and leave. More marketing only pours more water in; the work is to find why the first weeks disappoint.' : '<b>The curves flatten.</b> About a third of each cohort keeps using the product, and newer cohorts (the bold line) retain better than older ones, so recent changes are working. This product is worth growing.'}</div>
+        <figcaption>Illustrative curves. Each line is the group of users who joined in one week, followed over time. Read two things: does the line flatten above zero, and are newer cohorts higher than older ones?</figcaption>`;
+    }
+    el.addEventListener('click', e => { if (e.target.dataset.m) { mode = e.target.dataset.m; draw(); } });
+    draw();
+  };
+
+  D.evalLab = el => {
+    const items = [
+      ['What is your refund window?', 'Refunds are available within 30 days of purchase.', 'Policy says: 30 days.', true, true],
+      ['Can I get a refund after 45 days?', 'Yes, refunds are available at any time.', 'Policy says: 30 days only.', false, true],
+      ['Do you ship to Brazil?', 'I don\'t have information about shipping to Brazil. Please contact support.', 'Policy lists shipping countries; Brazil is not mentioned.', true, false],
+      ['How do I reset my password?', 'Go to Settings, then Security, then Reset password.', 'Docs say: use the "Forgot password" link on the sign-in page.', false, true],
+      ['Is my data encrypted?', 'Yes. Data is encrypted in transit and at rest.', 'Security page says exactly this.', true, true],
+      ['Can I export my invoices?', 'Yes, from Billing you can export invoices as PDF or CSV.', 'Docs say: PDF only.', false, false]
+    ];
+    const mine = {};
+    function draw() {
+      const n = Object.keys(mine).length, all = n === items.length;
+      const agree = items.filter((it, k) => mine[k] === it[4]).length, correct = items.filter((it, k) => mine[k] === it[3]).length;
+      el.innerHTML = `<div class="hd">Label six answers from a support bot, then check the AI judge against you</div>
+        <div class="evals">${items.map((it, k) => `<div class="ev"><p><b>Q:</b> ${esc(it[0])}<br><b>Bot:</b> ${esc(it[1])}<br><span class="src">Source of truth: ${esc(it[2])}</span></p>
+          <div class="ctl"><button class="btn" data-k="${k}" data-v="1" aria-pressed="${mine[k] === true}">Pass</button><button class="btn" data-k="${k}" data-v="0" aria-pressed="${mine[k] === false}">Fail</button>
+          ${all ? `<span class="mono">judge said ${it[4] ? 'pass' : 'fail'} ${mine[k] === it[4] ? '· agrees with you' : '· <b style="color:var(--bad)">disagrees</b>'}</span>` : ''}</div></div>`).join('')}</div>
+        <div class="verdict${all && agree < items.length ? ' danger' : ''}" aria-live="polite">${all ? `<b>The judge agrees with you on ${agree} of ${items.length}.</b> ${correct === items.length ? 'Your labels match the source of truth. ' : ''}The judge passed a fluent answer that contradicted the docs and failed an honest "I don't know". Until you fix its instructions and measure again, its scores mean little. This check, judge against human labels, is what makes an automated eval trustworthy.` : `Label all six (${n} done). Judge each against the source of truth, not against how confident the answer sounds.`}</div>
+        <figcaption>A narrow judge with a clear pass or fail rule, validated against your own labels, beats a general "rate this 1 to 10" every time.</figcaption>`;
+    }
+    el.addEventListener('click', e => { const d = e.target.dataset; if (d.k !== undefined) { mine[d.k] = d.v === '1'; draw(); } });
+    draw();
+  };
+
+  D.planner = (el, ctx) => {
+    const weeks = { orientation: 2, foundations: 7, algorithms: 9, building: 12, architecture: 9, quality: 7, security: 7, ai: 9, product: 4, capstone: 4 };
+    const h0 = ctx.state.skill._hours || 15;
+    el.innerHTML = `<div class="hd">How long will the rest of the route take you?</div>
+      <div class="sliders"><label for="pl-h">Hours you can give each week<output></output><input type="range" id="pl-h" min="4" max="40" step="1" value="${h0}"></label></div>
+      <div class="stats"></div><div class="planrows"></div>
+      <figcaption>An estimate, scaled from 17 hours a week and reduced by the skills you have already ticked in each stop. The last stop is counted as four weeks for a first capstone; specialising continues after it.</figcaption>`;
+    const stats = el.querySelector('.stats'), rows = el.querySelector('.planrows');
+    function draw() {
+      const h = +el.querySelector('#pl-h').value; el.querySelector('output').textContent = h + ' h';
+      let total = 0; const out = [];
+      ctx.stages.forEach((st, i) => { const [d, t] = ctx.progress(st); const w = (weeks[st.id] || 6) * (1 - d / t) * 17 / h; total += w; out.push([i, st, w, d === t]); });
+      const end = new Date(Date.now() + total * 7 * 864e5);
+      stats.innerHTML = `<div><b>${total < 8 ? Math.round(total) + ' weeks' : (total / 4.35).toFixed(0) + ' months'}</b><small>to finish what is left</small></div><div><b>${end.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</b><small>if you start this week</small></div>`;
+      const max = Math.max(...out.map(o => o[2]), 1);
+      rows.innerHTML = out.map(o => `<a class="r" href="#${o[1].id}" style="--line:var(--l-${o[1].line})"><b>${o[0]} · ${esc(o[1].short)}</b><span class="tr"><i style="width:${o[3] ? 0 : Math.max(2, o[2] / max * 100)}%"></i></span><span>${o[3] ? 'done' : o[2] < 1 ? 'under a week' : Math.round(o[2]) + ' weeks'}</span></a>`).join('');
+    }
+    el.addEventListener('input', () => { ctx.state.skill._hours = +el.querySelector('#pl-h').value; ctx.save(); draw(); });
+    draw();
+  };
+
   // ---- review the agent's work ----------------------------------------------
   D.flaw = el => {
     const f = (window.PATH_FLAWS || {})[el.dataset.key]; if (!f) { el.remove(); return; }
