@@ -580,3 +580,23 @@ table.audit td.au { font: 600 12px var(--mono); text-align: center; white-space:
 table.audit td.K { background: color-mix(in srgb, var(--good) 22%, var(--surface)); } table.audit td.B { background: color-mix(in srgb, var(--bad) 22%, var(--surface)); } table.audit td.unk { color: var(--muted); font-weight: 500; }
 table.cases td:first-child { min-width: 210px; } a.next.alt { background: var(--surface); color: var(--ink); border: 1.5px solid var(--ink); }
 table.live td.num { white-space: nowrap; }
+
+/* agents at work (version 2.1) */
+.ctxbar { display: flex; height: 26px; border: 1.5px solid var(--ink); border-radius: 7px; overflow: hidden; background: var(--paper); }
+.ctxbar i { display: block; height: 100%; }
+.ctxbar .k1, .lg.k1 { background: var(--ink); } .ctxbar .k2, .lg.k2 { background: color-mix(in srgb, var(--ink) 42%, var(--paper)); }
+.ctxbar .k3, .lg.k3 { background: var(--paper); } .ctxbar .k4, .lg.k4 { background: var(--bad); }
+.lg.ai { background: color-mix(in srgb, var(--line) 18%, var(--surface)); }
+ol.cuts { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; counter-reset: cut; }
+ol.cuts li { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 14.5px; }
+ol.cuts .pill { justify-self: start; white-space: nowrap; }
+ol.lane { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+ol.lane li { border: 1.5px solid var(--ink); border-radius: 9px; padding: 8px 10px; font-size: 14px; line-height: 1.35; background: var(--paper); display: flex; flex-direction: column; gap: 3px; }
+ol.lane li small { font: 600 10.5px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+ol.lane li.hum { border: 2.5px solid var(--signal); } ol.lane li.auto { border-style: dashed; }
+ol.lane li.ai { background: color-mix(in srgb, var(--line) 14%, var(--surface)); }
+.kgrid.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+ul.plain { margin: 6px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; font-size: 15px; }
+.cap.q { min-height: 120px; }
+@media (max-width: 880px) { .kgrid.even { grid-template-columns: 1fr; } ol.cuts li { grid-template-columns: 1fr; gap: 3px; } }
+.cap.q p { margin: 0; } .cap.q p .vd { display: inline-block; margin-right: 6px; } .cap.q p strong { display: inline; }

@@ -140,7 +140,7 @@
       <section class="block"><h2><small>Test 4</small>A live experiment: the same feature, built ${esc(String(L.builds || ''))} times</h2>${L.html || ''}</section>
       <section class="block"><h2><small>The result</small>What changed in version 2</h2>
         <div class="tablewrap"><table class="plan"><tr><th>Change</th><th>The evidence for it</th></tr>${CHANGES.map(c => `<tr><td><b>${esc(c[0])}</b></td><td>${esc(c[1])}</td></tr>`).join('')}</table></div>
-        <a class="next" href="#method"><span class="eyebrow">Part 2 of the standard</span><b>Read Tandem, version 2</b><span>Fifteen core rules, four defaults, six profiles and the watch.</span></a></section>
+        <a class="next" href="#method"><span class="eyebrow">Part 2 of the standard</span><b>Read Tandem, version 2.1</b><span>Twenty-one core rules, four defaults, six profiles and the watch.</span></a></section>
       <section class="block" style="max-width:760px"><h2><small>Honest limits</small>What these tests can and cannot show</h2><div class="prose">
         <ul><li><strong>Hindsight flatters and punishes.</strong> Judging whether a rule "would have" stopped a past incident is an opinion. The reviewers were told to be sceptical, and the cases were chosen partly because they looked hard for the standard.</li>
         <li><strong>The tests were run by AI agents,</strong> not by engineers who lived through these events. Facts were checked against public sources, and items that could not be confirmed were flagged; several primary documents could not be opened.</li>

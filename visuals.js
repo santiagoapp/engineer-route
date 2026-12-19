@@ -348,7 +348,7 @@
   D.journey = el => {
     let i = 0, timer = null;
     el.classList.add('journey');
-    el.innerHTML = `<div class="hd">One feature, start to finish</div><p class="goal">Freelancers paid from abroad wait days for their money. Follow one feature of the wallet app, payment links, from a complaint to a measured result. At each step: what you do, what the AI does, the prompt, what came back, and what you check.</p>
+    el.innerHTML = `<div class="hd">One feature, start to finish</div><p class="goal">Freelancers paid from abroad wait days for their money. Follow one feature of the neobank, payment links, from a complaint to a measured result. At each step: what you do, what the AI does, the prompt, what came back, and what you check.</p>
       <ol class="jtrack">${J.map((j, k) => `<li><button data-k="${k}"><i>${k + 1}</i><span>${j[0]}</span></button></li>`).join('')}</ol>
       <div class="jpanel" aria-live="polite"></div>
       <div class="ctl"><button class="btn" data-a="prev">Back</button><button class="btn primary" data-a="next">Next step</button><button class="btn" data-a="play">Play</button><output></output></div>`;
