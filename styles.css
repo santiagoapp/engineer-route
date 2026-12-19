@@ -555,3 +555,19 @@ svg.dg .lpd { fill: var(--line); } svg.dg .dim { opacity: .55; }
 .checks.std small { display: block; font-size: 13.5px; } .checks.std b { color: var(--signal); }
 p.next { margin: 0; }
 @media (max-width: 880px) { .cyd { grid-template-columns: 1fr; gap: 0; } .cyd dd { margin-bottom: 6px; } }
+
+/* ---- ranking and the core path ---------------------------------------------------- */
+.rk { font: 600 10.5px var(--mono); text-transform: uppercase; letter-spacing: .07em; padding: 2px 7px; border-radius: 5px; vertical-align: 2px; white-space: nowrap; border: 1.5px solid var(--rule); color: var(--muted); }
+.rk.core { background: var(--ink); color: var(--paper); border-color: var(--ink); } .rk.depth { border-color: var(--ink); color: var(--ink); }
+.st-head .meta .rk { font-size: 11.5px; padding: 4px 9px; border-radius: 999px; } a.pill { text-decoration: none; }
+.passes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 12px; }
+.passes li { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--rule); background: var(--surface); }
+.passes li.core { background: var(--ink); color: var(--paper); border-color: var(--ink); } .passes li.core .eyebrow { color: inherit; opacity: .7; } .passes li.core a { color: inherit; font-weight: 600; }
+.passes b { font: 700 21px/1.2 var(--display); } .passes span:not(.eyebrow) { font-size: 15px; opacity: .9; }
+.five { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; counter-reset: fv; font-size: 13.5px; color: var(--muted); }
+.five li { counter-increment: fv; display: inline-flex; align-items: center; gap: 6px; } .five li::before { content: counter(fv); font: 600 11px var(--mono); width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line); color: var(--line); display: inline-flex; align-items: center; justify-content: center; }
+.five li:not(:last-child)::after { content: "→"; margin-left: 2px; opacity: .5; }
+.path small.from { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; margin-top: 2px; }
+.pager.alt { border-top: 0; padding-top: 0; justify-content: flex-end; } .pager.alt a { display: flex; flex-direction: column; text-align: right; font-size: 14.5px; text-decoration: none; } .pager.alt small { color: var(--muted); }
+section.part { display: flex; flex-direction: column; gap: 8px; } h3.h3 { font-size: 21px; margin: 6px 0 0; }
+@media (max-width: 880px) { .passes { grid-template-columns: 1fr; } }

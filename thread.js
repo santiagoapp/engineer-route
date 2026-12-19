@@ -259,6 +259,26 @@
   const pa = al('paths');
   if (pa) { let n = 0; pa.body = pa.body.replace(/<\/p>/g, m => { n++; return n === 2 ? m + '<!--fig:gridPath--><!--fig:kit-->' : n === 3 ? m + '<!--fig:dijkstra--><!--fig:kit-->' : m; }); }
 
+  // ---- ranking: what the standard depends on. The core path is read in the order of the cycle.
+  // [group title, cycle stages it serves (indexes into LOOP), why it is here, lessons in reading order]
+  const CORE = [
+    ['Start: the standard itself', [], 'What the work is now, how to use AI without losing the skill, and the tools. Read the method page alongside these.', ['orientation/cycle', 'orientation/protocol', 'orientation/tools']],
+    ['Before the cycle: can you check what you are given?', [], 'Nothing in the cycle works unless you can read code, state what right means, see what changed and find what is wrong.', ['foundations/reading', 'foundations/tests1', 'foundations/git', 'foundations/debugging']],
+    ['Stage 1 · Spec', [0], 'The first place a person is required. Decide what is worth building, cut it small, name the approach and the threats.', ['product/discovery', 'product/define', 'building/slices', 'algorithms/choose', 'security/threat']],
+    ['Stages 2 and 3 · Plan and Contract', [1, 2], 'Direct the agent, give it what it needs, and fix the definition of done before it builds.', ['ai/agentic', 'ai/context', 'quality/testing', 'algorithms/aitdd']],
+    ['Stage 4 · Build', [3], 'The agent does this. Your part is a codebase it can work in and limits on what it can touch.', ['architecture/agentready', 'security/agentsec']],
+    ['Stage 5 · Gates', [4], 'Automation checks everything again, and you learn how a check gets gamed.', ['quality/delivery', 'quality/security', 'quality/gaming']],
+    ['Stages 6 and 7 · AI review and Review', [5, 6], 'The second place your attention buys the most: what to read line by line, and what generated code gets wrong.', ['quality/review', 'quality/agentsci', 'security/aicode', 'security/identity', 'building/concurrency', 'algorithms/bigo']],
+    ['Stage 8 · Release', [7], 'From a branch to every user, in steps you can undo.', ['quality/branches', 'quality/deploys']],
+    ['Stage 9 · Observe', [8], 'How you know what the running system, the AI feature and the product are actually doing.', ['quality/observe', 'ai/evals', 'product/measure']],
+    ['Stage 10 · Decide', [9], 'The last place a person is required: what the result means, and what gets written down so the next turn is stricter.', ['product/loop', 'architecture/adr']]
+  ];
+  const REF = ['algorithms/sorting', 'algorithms/paths', 'algorithms/sets', 'algorithms/order', 'algorithms/strings', 'algorithms/scale', 'algorithms/patterns', 'security/ahead',
+    'capstone/stem', 'capstone/onboard', 'capstone/portfolio', 'capstone/interviews', 'capstone/cadence', 'product/communicate', 'orientation/illusion', 'orientation/ai-learning'];
+  const coreKeys = CORE.flatMap(g => g[3]);
+  P.stages.forEach(st => st.lessons.forEach(l => { const k = st.id + '/' + l.id, c = coreKeys.indexOf(k);
+    l.rank = c >= 0 ? 'core' : REF.includes(k) ? 'ref' : 'depth'; if (c >= 0) { l.coreAt = c; l.serves = CORE.find(g => g[3].includes(k))[0]; } }));
+
   // ---- the map of the wallet app: click a part, see what it is, what goes wrong, and which lessons teach it
   const D = window.PATH_DEMOS || (window.PATH_DEMOS = {});
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -287,5 +307,5 @@
     draw();
   };
 
-  window.PATH_THREAD = { LOOP, STOPS, PARTS, LINKS, name: 'the wallet app' };
+  window.PATH_THREAD = { LOOP, STOPS, PARTS, LINKS, CORE, coreKeys, name: 'the wallet app' };
 })();

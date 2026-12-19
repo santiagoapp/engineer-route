@@ -738,25 +738,25 @@ ${mine ? '{ "id": 1042, "customer": "Ana",  "total": 180.00 }' : check ? '{ "err
   });
 
   D.riskTier = el => {
-    const what = [['copy', 'Text, styling, docs', 0], ['logic', 'Business logic', 1], ['data', 'Data model or migration', 2], ['auth', 'Auth, payments, permissions', 3], ['infra', 'CI, infrastructure, dependencies', 2]];
-    const undo = [['easy', 'Yes: a revert, a flag or a redeploy', 0], ['hard', 'No: data changed, money moved or messages sent', 2]];
+    const what = [['copy', 'Text, styling, docs', 0], ['logic', 'Business logic', 1], ['data', 'Data model or migration', 2], ['auth', 'Sign-in, money, permissions, personal data', 2], ['infra', 'Pipeline or infrastructure', 2]];
+    const undo = [['easy', 'Yes: a revert, a flag or a redeploy', 0], ['hard', 'No: data deleted, money moved, a contract deployed', 2]];
     const tiers = [
-      ['Automated checks, then a skim', 'CI, an AI review pass and a quick human look are enough. Batch several of these.', 'fine'],
-      ['Review the design and the tests', 'Read the tests first: do they state the requirement? Then the parts of the diff that carry the logic.', ''],
-      ['Line-by-line review, run it yourself', 'Read every line, exercise it locally or in staging, and run a fresh AI review session as a second pass.', ''],
-      ['Line by line, a second person, staged rollout', 'Full review by two people, a rollback plan written before merge, release to a small share first, and watch the dashboards. No agent merges this on its own.', 'warn']
+      ['Routine: the pipeline decides', 'It merges on a green pipeline. A person samples a few of these each week.', 'fine'],
+      ['Ordinary: a cold AI review, then one person', 'Read the tests first: do they state the requirement? Then skim the parts of the diff that carry the logic. You answer for it by name.', ''],
+      ['Sensitive: a second person, line by line', 'The Verifier, never the Builder, reads every line and runs it. Abuse-case tests and updated threat notes are required, and it is released behind a flag to a small share first.', ''],
+      ['Irreversible: two people, a rehearsal, a cap', 'Full review by two people and an outside reviewer where one exists, a rehearsal first, a pause or rollback plan written before merge, and a capped release. No agent merges this on its own.', 'warn']
     ];
     el.innerHTML = `<div class="hd">How much human attention does this change need?</div>
       <div class="sliders"><label for="rt-what">What does the change touch?<select id="rt-what">${what.map(w => `<option value="${w[2]}">${w[1]}</option>`).join('')}</select></label>
       <label for="rt-undo">Can it be undone?<select id="rt-undo">${undo.map(w => `<option value="${w[2]}">${w[1]}</option>`).join('')}</select></label>
       <label for="rt-by">Who wrote it?<select id="rt-by"><option value="0">A person</option><option value="0" data-agent="1">An agent, with tests you reviewed</option><option value="1" data-agent="1">An agent, with tests it wrote itself</option></select></label></div>
       <div class="verdict" aria-live="polite"></div>
-      <figcaption>Risk-tiered review: attention goes where a mistake is expensive or permanent, whoever wrote the change. Anything that can't be undone is tier 4. For anything beyond text, an agent testing its own code adds a tier, because code and tests can share one misunderstanding.</figcaption>`;
+      <figcaption>Risk-tiered review: attention goes where a mistake is expensive or permanent, whoever wrote the change. Anything that can't be undone is Tier 3. These are the four tiers of the method. For anything beyond text, an agent testing its own code adds a tier, because code and tests can share one misunderstanding.</figcaption>`;
     const v = el.querySelector('.verdict');
     function draw() {
       const g = id => +el.querySelector('#' + id).value, w = g('rt-what'), u = g('rt-undo'), t = u === 2 ? 3 : w === 0 ? 0 : Math.min(3, w + g('rt-by'));
       v.className = 'verdict' + (t === 3 ? ' danger' : '');
-      v.innerHTML = `<b>Tier ${t + 1} of 4: ${tiers[t][0]}.</b> ${tiers[t][1]}`;
+      v.innerHTML = `<b>Tier ${t}. ${tiers[t][0]}.</b> ${tiers[t][1]}`;
     }
     el.addEventListener('change', draw); draw();
   };
