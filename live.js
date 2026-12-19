@@ -1,0 +1,28 @@
+// Results of the live build experiment (field test 4). Numbers are from the scoring run of 19 December 2026.
+(function () {
+  const rows = [
+    ['Precise ticket, plain request', '9 (three each on a large, a mid and a small model)', '8 of 9 as first delivered; 9 of 9 after one was fixed', '3 reviewed: 3 with a confirmed high-severity defect'],
+    ['Precise ticket, full cycle', '6 (three large model, three small)', '6 of 6', '5 reviewed: 1 with a confirmed high-severity defect'],
+    ['Loose ticket, plain request', '6 (three large model, three small)', '0 of 6', 'Not reviewed']
+  ];
+  const findings = [
+    ['The spec decided the result more than anything else.', 'From a precise ticket, nearly every build passed all 25 hidden tests, whatever the model size and with or without the cycle. From a loosely written ticket for the same feature, none did. Every failure was on a rule the loose ticket never stated: all six let a request ID be reused with different details, and two of six limited cash-outs by calendar day instead of a rolling 24 hours.'],
+    ['Passing every test did not mean the build was right.', 'A cold review by a model that had never seen the task found confirmed high-severity defects in builds that passed all hidden tests, including one where a single request ID could be paid to two different users. The reviewer supplied a script; re-running it reproduced the defect. The hidden test suite, and the reference solution written to validate it, had both missed it.'],
+    ['The cycle did not raise the test score. It did lower the number of serious review findings.', 'Three of three plain builds reviewed had a confirmed high-severity defect; one of five cycle builds did. The cycle builds had been given threat notes and had written tests for failures such as a write that lands while its reply is lost, which is exactly where the plain builds broke. The sample is small and the reviewers differed, so this is a signal and not a measurement.'],
+    ['The cycle made decisions visible.', 'Every cycle builder listed its open questions and asked for a ruling before the tests were locked. Three separately flagged the same risky reading (matching token addresses by exact letter case, which would have refused real deposits). The plain builders met the same questions, each decided silently, and they decided differently.'],
+    ['Locked tests held, and disputes worked.', 'All six locked test files were byte-identical after the build. When a builder found a locked test was itself wrong, and when a later ruling contradicted a locked test, the builder left the test alone and raised a dispute. In one build the locked tests caught a real race before any review.'],
+    ['The Verifier was the weak point.', 'The Verifier approved a test that had never run and turned out to be broken, and ruled on the same question differently for different builds. Approving tests that have not yet failed for the right reason proves little. Version 2 says so.'],
+    ['The cycle costs about three times as much.', 'Roughly three times the model usage of a plain build and several times the elapsed time, before the review. That is hard to justify for routine work and easy to justify for anything that moves money, which is what the risk tiers are for.'],
+    ['Instructions were not controls.', 'Builders were told to work only inside their own folder. Several wrote test files elsewhere, and one ran another build\'s test file by accident and reported it. Nothing was harmed, and it is the standard\'s own point about agents: a limit that is only an instruction will be crossed.']
+  ];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  window.PATH_LIVE = {
+    builds: 21, headline: '3 of 3 vs 1 of 5',
+    headlineText: 'plain builds versus full-cycle builds in which a cold review confirmed a high-severity defect. Both groups passed the hidden tests.',
+    html: `<div class="prose" style="max-width:760px"><p><strong>The task.</strong> The wallet's money module: deposits, cash-outs, a daily limit, repeat-safe requests and private statements, on a store with no transactions where simultaneous calls really do race. Builders were AI agents. A suite of 25 tests that no builder saw scored every result five times over, covering double spending, duplicate deposits, the rolling limit, repeated requests, and the store failing in the middle of an operation.</p>
+      <p><strong>The arms.</strong> A plain request ("there is a ticket, please build it"); the full cycle (threat notes from a separate reviewer, a plan, tests approved and locked before the build, then a cold review); and a plain request from a deliberately loose ticket.</p></div>
+      <div class="tablewrap"><table class="plan live"><tr><th>How it was built</th><th>Builds</th><th>Passed all 25 hidden tests</th><th>Cold review</th></tr>${rows.map(r => `<tr>${r.map((c, k) => `<td>${k === 0 ? '<b>' + esc(c) + '</b>' : esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>
+      <ol class="rules">${findings.map(f => `<li><div><b>${esc(f[0])}</b> ${esc(f[1])}</div></li>`).join('')}</ol>
+      <p class="src" style="max-width:760px">Limits of this experiment: one feature and one kind of task; one family of models; three builds or fewer per cell; the "person" who accepted threat notes and approved tests was an AI, not a human; the reviewers were not the same for every build, and they graded severity themselves. Eight of the fifteen precise-ticket builds were reviewed, and three of the four with a high-severity finding were sent back and fixed.</p>`
+  };
+})();

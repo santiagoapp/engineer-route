@@ -571,3 +571,12 @@ p.next { margin: 0; }
 .pager.alt { border-top: 0; padding-top: 0; justify-content: flex-end; } .pager.alt a { display: flex; flex-direction: column; text-align: right; font-size: 14.5px; text-decoration: none; } .pager.alt small { color: var(--muted); }
 section.part { display: flex; flex-direction: column; gap: 8px; } h3.h3 { font-size: 21px; margin: 6px 0 0; }
 @media (max-width: 880px) { .passes { grid-template-columns: 1fr; } }
+
+/* ---- field tests ------------------------------------------------------------------ */
+.ctl.wrap { flex-wrap: wrap; }
+.vd { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; border-radius: 6px; border: 1.5px solid var(--rule); white-space: nowrap; }
+.vd.C { background: var(--good); border-color: var(--good); color: var(--surface); } .vd.L { border-color: var(--ink); } .vd.M { background: var(--bad); border-color: var(--bad); color: var(--surface); }
+table.audit td.au { font: 600 12px var(--mono); text-align: center; white-space: nowrap; }
+table.audit td.K { background: color-mix(in srgb, var(--good) 22%, var(--surface)); } table.audit td.B { background: color-mix(in srgb, var(--bad) 22%, var(--surface)); } table.audit td.unk { color: var(--muted); font-weight: 500; }
+table.cases td:first-child { min-width: 210px; } a.next.alt { background: var(--surface); color: var(--ink); border: 1.5px solid var(--ink); }
+table.live td.num { white-space: nowrap; }
