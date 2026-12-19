@@ -75,14 +75,16 @@
       $('small', a).textContent = `${d} of ${t} done`;
       a.toggleAttribute('aria-current', false); if (current === st.id) a.setAttribute('aria-current', 'page');
     });
-    const h = $('.stop[data-id="map"]'); if (h) { h.removeAttribute('aria-current'); if (current === 'map') h.setAttribute('aria-current', 'page'); }
+    ['map', 'method'].forEach(x => { const h = $(`.stop[data-id="${x}"]`); if (h) { h.removeAttribute('aria-current'); if (current === x) h.setAttribute('aria-current', 'page'); } });
+    const sc = $('#std-score'), M = window.PATH_METHOD;
+    if (sc && M) { const n = M.RULES.filter((r, k) => state.done['std/r' + (k + 1)]).length; $('b', sc).textContent = `${n} of ${M.RULES.length} rules kept`; }
     $('#overall-bar').style.width = (T ? D / T * 100 : 0) + '%';
     $('#overall-text').textContent = `${D} of ${T} skills checked off`;
     const labKeys = Object.keys(LABS), labsDone = labKeys.filter(k => state.done['lab/' + k]).length;
     $('#labs-text').textContent = `${labsDone} of ${labKeys.length} AI labs done`;
   }
   function buildRail() {
-    $('#stops').innerHTML = `<li><a class="stop" data-id="map" href="#map" style="--line:var(--l-start)"><span class="roundel"><b>◎</b></span><span class="t"><b>Route map</b><small>start here</small></span></a></li>` +
+    $('#stops').innerHTML = `<li><a class="stop" data-id="map" href="#map" style="--line:var(--l-start)"><span class="roundel"><b>◎</b></span><span class="t"><b>The standard</b><small>start here</small></span></a></li><li><a class="stop" data-id="method" href="#method" style="--line:var(--signal)"><span class="roundel"><b>∞</b></span><span class="t"><b>The method</b><small>how teams work</small></span></a></li>` +
       stages.map((st, i) => `<li><a class="stop" data-id="${st.id}" href="#${st.id}" style="--line:var(--l-${st.line})" title="Stop ${i}: ${esc(st.title)}"><span class="roundel"><b>${i}</b></span><span class="t"><b>${esc(st.title)}</b><small></small></span></a></li>`).join('');
   }
 
@@ -126,27 +128,32 @@
   function renderOverview() {
     const o = overview, nx = nextStep();
     return `<div class="col wide" style="--line:var(--signal)">
-      <header class="hero"><span class="eyebrow">A learning route for software engineers · researched December 2026</span>
+      <header class="hero"><span class="eyebrow">An open standard for software engineers · version 1.0 · December 2026</span>
         <h1>AI writes the code. <em>You</em> answer for it.</h1>
-        <p class="lede">Agents made producing code cheap. What is paid for now is everything around the code: knowing how software works, choosing the right approach, proving the result is right, keeping it secure, and deciding what is worth building. This guide teaches that as three things that fit together.</p>
-        <div class="three">
-          <a href="#" data-jump="s-loop"><span class="eyebrow">1 · One loop</span><b>How software gets built now</b><span>Ten stages from a spec to a decision. Agents and automation run six. A person is required at three and reviews by risk at a fourth. Every stop trains named stages.</span></a>
-          <a href="#" data-jump="s-product"><span class="eyebrow">2 · One product</span><b>A fintech wallet on web3</b><span>A dollar wallet for freelancers paid from abroad, built on stablecoins. It is the worked example from the first stop to the last, and every lesson says where its idea lives in it.</span></a>
-          <a href="#" data-jump="s-route"><span class="eyebrow">3 · One route</span><b>${stages.length} stops, ${nLessons()} lessons</b><span>One idea per lesson: a question, a picture you can operate, the idea inside the product, and a lab you do with an AI assistant.</span></a>
+        <p class="lede">Agents made producing code cheap. What is paid for now is everything around the code: choosing the right approach, proving the result is right, keeping it secure, and deciding what is worth building. This is a standard for doing that work, for a new generation of engineers and the teams they join. It has four parts, and each is something you can operate, not only read.</p>
+        <div class="three four4">
+          <a href="#" data-jump="s-loop"><span class="eyebrow">1 · The cycle</span><b>DevSecOps with AI in it</b><span>Ten stages in a circle. Security and evidence at every one. A person is required at three and reviews by risk at a fourth.</span></a>
+          <a href="#method"><span class="eyebrow">2 · The method</span><b>Tandem</b><span>How people, teams and agents work together: roles, risk tiers, rhythm, what gets written down, and thirteen rules to check a team against.</span></a>
+          <a href="#" data-jump="s-product"><span class="eyebrow">3 · The reference product</span><b>A fintech wallet on web3</b><span>One product, built to the standard from the first stop to the last. Every lesson says where its idea lives in it.</span></a>
+          <a href="#" data-jump="s-route"><span class="eyebrow">4 · The curriculum</span><b>${stages.length} stops, ${nLessons()} lessons</b><span>What an engineer has to know to work this way, in the order that makes handing work to agents safe.</span></a>
         </div></header>
-      <section class="block" id="s-loop"><h2><small>1 · The loop</small>Where a person is needed, and where not</h2>
-        <p style="max-width:760px">Generating code is no longer the slow part, so the work is organised around proof. Step through the ten stages. The three rows show who does each one. This loop is the backbone of the guide: each stop tells you which stages it trains.</p>
+      <section class="block" id="s-loop"><h2><small>1 · The cycle</small>Development, security and operations, as one cycle</h2>
+        <p style="max-width:760px">Generating code is no longer the slow part, so the work is organised around proof. Each stage has an owner, a security duty and a piece of evidence, and the last stage feeds the first: whatever went wrong becomes a test or a rule for the next turn. Every stop of the curriculum says which stages it trains.</p>
         <figure class="demo" data-demo="aiCycle"></figure></section>
-      <section class="block" id="s-product"><h2><small>2 · The product</small>One product, every lesson</h2>
+      <section class="block" id="s-method"><h2><small>2 · The method</small>Tandem: how people and agents work together</h2>
+        <p style="max-width:760px">The cycle says what happens to one change. The method says how a team runs many of them towards a result: who answers for what, how much attention each change gets, and what the team looks at every week. It is assembled from the parts of Shape Up, Kanban, Extreme Programming, continuous discovery, DevSecOps and site reliability engineering that still hold when a model writes most of the code.</p>
+        <figure class="demo" data-demo="threeLoops"></figure>
+        <a class="next" href="#method"><span class="eyebrow">Part 2 of the standard</span><b>Read the whole method</b><span>Seven principles, four roles, four risk tiers, the weekly rhythm, and thirteen rules to check your team against.</span></a></section>
+      <section class="block" id="s-product"><h2><small>3 · The reference product</small>One product, built to the standard</h2>
         <figure class="demo" data-demo="anatomy"></figure>
-        <p style="max-width:760px">That is the product standing still. Below is the same product changing: one feature, payment links, taken round the loop from a freelancer's complaint to a measured result, with the prompt used at each step.</p>
+        <p style="max-width:760px">That is the product standing still. Below is the same product changing: one feature, payment links, taken round the cycle from a freelancer's complaint to a measured result, with the prompt used at each step.</p>
         <figure class="demo" data-demo="journey"></figure></section>
-      <section class="block" id="s-route"><h2><small>3 · The route</small>Ten stops, in the order that makes handing over safe</h2>
+      <section class="block" id="s-route"><h2><small>4 · The curriculum</small>Ten stops, in the order that makes handing over safe</h2>
         <p style="max-width:760px">One principle sets the order: <strong>hand over more as your ability to check the result grows.</strong> Early stops build the understanding that lets you check an agent's work. Later stops let agents do most of the building while you specify, review and verify.</p>
         <div class="routemap">${routeMapSvg()}</div>
         ${nx ? `<a class="next" href="#${nx.st.id}"><span class="eyebrow">${nx.started ? 'Continue where you left off' : 'Your first step'}</span><b>Stop ${nx.i} · ${esc(nx.st.title)}</b><span>Next skill: ${esc(nx.todo)}</span></a>` : '<div class="next"><span class="eyebrow">Route complete</span><b>Every skill is checked off.</b><span>Keep the weekly cadence from the last stop.</span></div>'}
-        <div class="tablewrap"><table class="plan spine"><tr><th>Stop</th><th>You learn to</th><th>Loop stages it trains</th><th>What the wallet app gains</th></tr>
-        ${stages.map((st, i) => { const t = T.STOPS[st.id] || { loop: [], app: '' }; return `<tr><td><a href="#${st.id}"><b>${i} · ${esc(st.short)}</b></a><br><span class="src">${esc(st.time)}</span></td><td>${esc(st.tagline)}</td><td>${t.loop.length === T.LOOP.length ? 'All ten' : t.loop.length ? t.loop.map(k => esc(T.LOOP[k])).join(', ') : 'Introduces the loop'}</td><td>${esc(t.app)}</td></tr>`; }).join('')}</table></div></section>
+        <div class="tablewrap"><table class="plan spine"><tr><th>Stop</th><th>You learn to</th><th>Stages of the cycle it trains</th><th>What the wallet app gains</th></tr>
+        ${stages.map((st, i) => { const t = T.STOPS[st.id] || { loop: [], app: '' }; return `<tr><td><a href="#${st.id}"><b>${i} · ${esc(st.short)}</b></a><br><span class="src">${esc(st.time)}</span></td><td>${esc(st.tagline)}</td><td>${t.loop.length === T.LOOP.length ? 'All ten' : t.loop.length ? t.loop.map(k => esc(T.LOOP[k])).join(', ') : 'Introduces the cycle'}</td><td>${esc(t.app)}</td></tr>`; }).join('')}</table></div></section>
       <section class="block"><h2><small>How every lesson works</small>The same five moves, ${nLessons()} times</h2>
         <ol class="moves"><li><b>A question</b><span>The problem the lesson exists to answer, in plain words.</span></li><li><b>A picture you operate</b><span>An animation or diagram to step through until you can predict it.</span></li><li><b>In the wallet app</b><span>Where the idea lives in a real product, and what went wrong without it.</span></li><li><b>An AI lab</b><span>A task you do with an assistant or coding agent, with a prompt to adapt.</span></li><li><b>A check you run</b><span>Something you verify yourself. The lab is not done until it passes.</span></li></ol>
         <p style="max-width:760px">You use AI in every lab, from the first day. What changes along the route is who does the thinking. Each lab is marked with one of four modes, moving from mostly Coach at the start to mostly Builder at the end.</p>
@@ -207,7 +214,7 @@
       <header class="st-head"><div class="meta"><span class="pill solid">Stop ${i}</span><span class="pill">${esc(st.lineName)}</span><span class="pill">${esc(st.time)}</span></div>
         <h1>${esc(st.title)}</h1><p class="lede">${esc(st.tagline)}</p></header>
       ${t ? `<section class="spine"><p class="arrive">${esc(t.arrive)}</p>
-        <div class="sp"><h2>In the loop</h2>${loopBar(t.loop)}<p>${esc(t.role)}</p></div>
+        <div class="sp"><h2>In the cycle</h2>${loopBar(t.loop)}<p>${esc(t.role)}</p></div>
         <div class="sp"><h2>In the wallet app</h2><p>${esc(t.app)}</p></div>
         <div class="sp"><h2>How you use AI here</h2><p>${esc(st.ai)}</p></div></section>` : ''}
       <section class="block"><h2><small>Why this stop</small>Why it matters now</h2><div class="prose">${st.why}</div></section>
@@ -219,14 +226,14 @@
       <section class="block"><h2><small>Retrieve it</small>Self-check</h2><div class="quiz">${st.quiz.map(q => renderQ(st, q)).join('')}</div></section>
       ${tutorHtml()}
       <section class="block"><h2><small>Go deeper</small>Resources</h2><ul class="res">${st.resources.map(r => `<li><div><a href="${esc(r[2])}"><b>${esc(r[0])}</b></a><span class="tag">${esc(r[4])}</span></div><span>${esc(r[1])}. ${esc(r[3])}</span></li>`).join('')}</ul></section>
-      <nav class="pager">${prev ? `<a href="#${prev.id}">← ${i - 1} · ${esc(prev.title)}</a>` : '<a href="#map">← Route map</a>'}${next ? `<a href="#${next.id}">${i + 1} · ${esc(next.title)} →</a>` : '<a href="#map">Back to the route map →</a>'}</nav>
+      <nav class="pager">${prev ? `<a href="#${prev.id}">← ${i - 1} · ${esc(prev.title)}</a>` : '<a href="#map">← The standard</a>'}${next ? `<a href="#${next.id}">${i + 1} · ${esc(next.title)} →</a>` : '<a href="#map">Back to the route map →</a>'}</nav>
     </div>`;
   }
   function renderLesson(st, l) {
     const i = stages.indexOf(st), k = st.lessons.indexOf(l), prev = st.lessons[k - 1], next = st.lessons[k + 1], nextSt = stages[i + 1];
     const parts = partsOf(st), pk = parts.findIndex(p => p[2].includes(l.id)), part = parts[pk];
     return `<div class="col" style="--line:var(--l-${st.line})">
-      <header class="st-head lh"><nav class="crumbs" aria-label="Where you are"><a href="#map">Route</a><span>›</span><a href="#${st.id}">Stop ${i} · ${esc(st.title)}</a>${part ? `<span>›</span><span>Part ${pk + 1} · ${esc(part[0])}</span>` : ''}</nav>
+      <header class="st-head lh"><nav class="crumbs" aria-label="Where you are"><a href="#map">The standard</a><span>›</span><a href="#${st.id}">Stop ${i} · ${esc(st.title)}</a>${part ? `<span>›</span><span>Part ${pk + 1} · ${esc(part[0])}</span>` : ''}</nav>
         <div class="meta"><span class="pill solid">Lesson ${i}.${k + 1}</span><span class="pill">${k + 1} of ${st.lessons.length} at this stop</span></div>
         <h1>${esc(l.title)}</h1>${l.q ? `<p class="lede q">${esc(l.q)}</p>` : ''}</header>
       <article class="lesson" id="l-${l.id}">${lessonBody(st, l)}
@@ -300,8 +307,9 @@
     current = st ? st.id : 'map';
     const main = $('#view');
     if (!st && id === 'glossary') current = 'glossary';
-    main.innerHTML = les ? renderLesson(st, les) : st ? renderStage(st) : current === 'glossary' ? renderGlossary() : renderOverview();
-    document.title = (les ? les.title + ' · ' : '') + (st ? st.title + ' · The engineer\'s route' : 'The engineer\'s route');
+    if (!st && id === 'method' && window.PATH_METHOD) current = 'method';
+    main.innerHTML = les ? renderLesson(st, les) : st ? renderStage(st) : current === 'glossary' ? renderGlossary() : current === 'method' ? window.PATH_METHOD.html(state, stages) : renderOverview();
+    document.title = (les ? les.title + ' · ' : current === 'method' ? 'Tandem, the method · ' : '') + (st ? st.title + ' · The engineer\'s route' : 'The engineer\'s route');
     main.querySelectorAll('[data-demo]').forEach(el => {
       const fn = DEMOS[el.dataset.demo]; if (!fn) { el.remove(); return; }
       try {
