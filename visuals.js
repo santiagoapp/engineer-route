@@ -54,20 +54,20 @@
   });
 
   add('building/concurrency', 'vRace', {
-    w: 760, h: 240, label: 'Two requests read the same stock value before either writes, and both succeed in buying the last item',
-    frames: [{ x: 8, y: 8, w: 744, h: 84, label: 'request A' }, { x: 8, y: 148, w: 744, h: 84, label: 'request B' }],
-    nodes: [n('a1', 30, 36, 'Read stock', 'sees 1', 130), n('a2', 250, 36, 'Check stock > 0', 'passes', 130), n('a3', 470, 36, 'Write stock = 0', 'creates order A', 140),
-      n('b1', 140, 176, 'Read stock', 'sees 1', 130), n('b2', 360, 176, 'Check stock > 0', 'passes', 130), n('b3', 580, 176, 'Write stock = 0', 'creates order B', 140),
-      { id: 'db', x: 265, y: 102, w: 230, h: 36, label: 'stock row in the database' }],
+    w: 760, h: 240, label: 'Two requests check the same clinic slot before either books it, and both succeed',
+    frames: [{ x: 8, y: 8, w: 744, h: 84, label: 'patient A' }, { x: 8, y: 148, w: 744, h: 84, label: 'patient B' }],
+    nodes: [n('a1', 30, 36, 'Read the slot', 'sees: free', 130), n('a2', 250, 36, 'Check: free?', 'passes', 130), n('a3', 470, 36, 'Insert booking', 'patient A, 9:00', 140),
+      n('b1', 140, 176, 'Read the slot', 'sees: free', 130), n('b2', 360, 176, 'Check: free?', 'passes', 130), n('b3', 580, 176, 'Insert booking', 'patient B, 9:00', 140),
+      { id: 'db', x: 255, y: 102, w: 250, h: 36, label: 'Dr Lee, 9:00, in the database' }],
     edges: [e('a1', 'a2'), e('a2', 'a3'), e('b1', 'b2'), e('b2', 'b3')],
     steps: [
-      s('One item left, two buyers', 'The code looks right: read the stock, check it is above zero, write the new value. Run by one person at a time, it is right.', ['db'], [], 'stock = 1, orders = 0'),
-      s('A reads', 'Request A reads the row and sees one item.', ['a1'], [], 'A reads stock = 1'),
-      s('B reads before A writes', 'Request B arrives a few milliseconds later. A has not written yet, so B also sees one item. Nothing is wrong yet, and nothing will raise an error.', ['b1'], [], 'B reads stock = 1'),
-      s('Both checks pass', 'Each request holds its own copy of the number 1. Both conclude there is stock.', ['a2', 'b2'], ['a1-a2', 'b1-b2'], 'A: ok to sell. B: ok to sell.'),
-      s('Both write', 'Two orders, one item. This is a race condition: the result depends on timing, so it passes every test you run by hand and fails on a busy day.', ['a3', 'b3'], ['a2-a3', 'b2-b3'], 'stock = 0, orders = 2  ← oversold'),
-      s('The fix: make check and write one step', '<code>UPDATE items SET stock = stock - 1 WHERE id = ? AND stock &gt; 0</code>, then look at how many rows changed. The database does the check and the write together, so the second request changes zero rows and is refused.', ['db'], [], 'A: 1 row changed → order. B: 0 rows → "sold out".'),
-      s('With an agent', 'Read-check-write is what agents produce by default, because it is the most common pattern in their training data. On anything that touches money, stock or seats, ask: "what happens if two of these run at the same time?" Then prove it with a test that fires twenty requests at once.', ['db'])
+      s('One slot left, two patients', 'The code looks right: read the slot, check that it is free, insert the booking. Run by one person at a time, it is right.', ['db'], [], '9:00 bookings = 0'),
+      s('A reads', 'Patient A taps Book. The request reads the slot and sees it is free.', ['a1'], [], 'A reads: free'),
+      s('B reads before A writes', 'Patient B taps a few milliseconds later. A has not written yet, so B also sees a free slot. Nothing is wrong yet, and nothing will raise an error.', ['b1'], [], 'B reads: free'),
+      s('Both checks pass', 'Each request holds its own copy of the answer "free". Both conclude the slot can be booked.', ['a2', 'b2'], ['a1-a2', 'b1-b2'], 'A: ok to book. B: ok to book.'),
+      s('Both write', 'Two patients, one slot. This is a race condition: the result depends on timing, so it passes every test you run by hand and fails on a busy Monday morning.', ['a3', 'b3'], ['a2-a3', 'b2-b3'], '9:00 bookings = 2  ← double booked'),
+      s('The fix: let the database refuse the second one', 'A unique constraint on doctor and start time, then simply insert and handle the refusal. The database does the check and the write as one step, so the second insert fails and patient B is offered the next slot.', ['db'], [], 'A: inserted. B: refused → "that slot has just gone".'),
+      s('With an agent', 'Read-check-write is what agents produce by default, because it is the most common pattern in their training data. On anything that touches money, stock, seats or slots, ask: "what happens if two of these run at the same time?" Then prove it with a test that fires twenty requests at once.', ['db'])
     ]
   });
 
@@ -356,7 +356,7 @@
     function draw() {
       const j = J[i];
       el.querySelectorAll('.jtrack button').forEach((b, k) => { b.classList.toggle('on', k === i); b.classList.toggle('done', k < i); if (k === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
-      panel.innerHTML = `<div class="jcols"><div><h5>You</h5><p>${esc(j[2])}</p></div><div><h5>AI as ${esc(j[1].toLowerCase())}</h5><p>${esc(j[3])}</p></div></div>
+      panel.innerHTML = `<p class="jloop"><span class="pill">In the loop</span> ${['Before the loop starts: finding a problem worth a spec', 'Stage 1 · Spec', 'Stage 1 · Spec, the design half', 'Stages 2 and 3 · Plan and Contract', 'Stages 4 and 5 · Build and Gates', 'Stages 6 and 7 · AI review and Review', 'Stage 8 · Release', 'Stages 9 and 10 · Observe and Decide'][i] || ''}</p><div class="jcols"><div><h5>You</h5><p>${esc(j[2])}</p></div><div><h5>AI as ${esc(j[1].toLowerCase())}</h5><p>${esc(j[3])}</p></div></div>
         <div class="jio"><div><h5>The prompt</h5><pre>${esc(j[4])}</pre></div><div><h5>What came back</h5><pre>${esc(j[5])}</pre></div></div>
         <p class="jcheck"><b>Your check:</b> ${esc(j[6])}</p>`;
       out.textContent = `${i + 1} / ${J.length}`;
