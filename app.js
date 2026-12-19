@@ -131,7 +131,7 @@
         <p class="lede">Agents made producing code cheap. What is paid for now is everything around the code: knowing how software works, choosing the right approach, proving the result is right, keeping it secure, and deciding what is worth building. This guide teaches that as three things that fit together.</p>
         <div class="three">
           <a href="#" data-jump="s-loop"><span class="eyebrow">1 · One loop</span><b>How software gets built now</b><span>Ten stages from a spec to a decision. Agents and automation run six. A person is required at three and reviews by risk at a fourth. Every stop trains named stages.</span></a>
-          <a href="#" data-jump="s-product"><span class="eyebrow">2 · One product</span><b>A clinic booking app</b><span>The worked example from the first stop to the last. Every lesson says where its idea lives in that product, so nothing is learned in a vacuum.</span></a>
+          <a href="#" data-jump="s-product"><span class="eyebrow">2 · One product</span><b>A fintech wallet on web3</b><span>A dollar wallet for freelancers paid from abroad, built on stablecoins. It is the worked example from the first stop to the last, and every lesson says where its idea lives in it.</span></a>
           <a href="#" data-jump="s-route"><span class="eyebrow">3 · One route</span><b>${stages.length} stops, ${nLessons()} lessons</b><span>One idea per lesson: a question, a picture you can operate, the idea inside the product, and a lab you do with an AI assistant.</span></a>
         </div></header>
       <section class="block" id="s-loop"><h2><small>1 · The loop</small>Where a person is needed, and where not</h2>
@@ -139,16 +139,16 @@
         <figure class="demo" data-demo="aiCycle"></figure></section>
       <section class="block" id="s-product"><h2><small>2 · The product</small>One product, every lesson</h2>
         <figure class="demo" data-demo="anatomy"></figure>
-        <p style="max-width:760px">That is the product standing still. Below is the same product changing: one feature, SMS reminders, taken round the loop from a receptionist's complaint to a measured result, with the prompt used at each step.</p>
+        <p style="max-width:760px">That is the product standing still. Below is the same product changing: one feature, payment links, taken round the loop from a freelancer's complaint to a measured result, with the prompt used at each step.</p>
         <figure class="demo" data-demo="journey"></figure></section>
       <section class="block" id="s-route"><h2><small>3 · The route</small>Ten stops, in the order that makes handing over safe</h2>
         <p style="max-width:760px">One principle sets the order: <strong>hand over more as your ability to check the result grows.</strong> Early stops build the understanding that lets you check an agent's work. Later stops let agents do most of the building while you specify, review and verify.</p>
         <div class="routemap">${routeMapSvg()}</div>
         ${nx ? `<a class="next" href="#${nx.st.id}"><span class="eyebrow">${nx.started ? 'Continue where you left off' : 'Your first step'}</span><b>Stop ${nx.i} · ${esc(nx.st.title)}</b><span>Next skill: ${esc(nx.todo)}</span></a>` : '<div class="next"><span class="eyebrow">Route complete</span><b>Every skill is checked off.</b><span>Keep the weekly cadence from the last stop.</span></div>'}
-        <div class="tablewrap"><table class="plan spine"><tr><th>Stop</th><th>You learn to</th><th>Loop stages it trains</th><th>What the clinic app gains</th></tr>
+        <div class="tablewrap"><table class="plan spine"><tr><th>Stop</th><th>You learn to</th><th>Loop stages it trains</th><th>What the wallet app gains</th></tr>
         ${stages.map((st, i) => { const t = T.STOPS[st.id] || { loop: [], app: '' }; return `<tr><td><a href="#${st.id}"><b>${i} · ${esc(st.short)}</b></a><br><span class="src">${esc(st.time)}</span></td><td>${esc(st.tagline)}</td><td>${t.loop.length === T.LOOP.length ? 'All ten' : t.loop.length ? t.loop.map(k => esc(T.LOOP[k])).join(', ') : 'Introduces the loop'}</td><td>${esc(t.app)}</td></tr>`; }).join('')}</table></div></section>
       <section class="block"><h2><small>How every lesson works</small>The same five moves, ${nLessons()} times</h2>
-        <ol class="moves"><li><b>A question</b><span>The problem the lesson exists to answer, in plain words.</span></li><li><b>A picture you operate</b><span>An animation or diagram to step through until you can predict it.</span></li><li><b>In the clinic app</b><span>Where the idea lives in a real product, and what went wrong without it.</span></li><li><b>An AI lab</b><span>A task you do with an assistant or coding agent, with a prompt to adapt.</span></li><li><b>A check you run</b><span>Something you verify yourself. The lab is not done until it passes.</span></li></ol>
+        <ol class="moves"><li><b>A question</b><span>The problem the lesson exists to answer, in plain words.</span></li><li><b>A picture you operate</b><span>An animation or diagram to step through until you can predict it.</span></li><li><b>In the wallet app</b><span>Where the idea lives in a real product, and what went wrong without it.</span></li><li><b>An AI lab</b><span>A task you do with an assistant or coding agent, with a prompt to adapt.</span></li><li><b>A check you run</b><span>Something you verify yourself. The lab is not done until it passes.</span></li></ol>
         <p style="max-width:760px">You use AI in every lab, from the first day. What changes along the route is who does the thinking. Each lab is marked with one of four modes, moving from mostly Coach at the start to mostly Builder at the end.</p>
         <div class="cards four">${o.modes.map(m => `<div class="fact"><span class="eyebrow">${m[2]}</span><span class="n" style="font-size:26px">${m[1]}</span><p>${m[3]}</p></div>`).join('')}</div></section>
       <section class="block" style="max-width:760px"><h2><small>Start here</small>Three steps for today</h2>
@@ -208,7 +208,7 @@
         <h1>${esc(st.title)}</h1><p class="lede">${esc(st.tagline)}</p></header>
       ${t ? `<section class="spine"><p class="arrive">${esc(t.arrive)}</p>
         <div class="sp"><h2>In the loop</h2>${loopBar(t.loop)}<p>${esc(t.role)}</p></div>
-        <div class="sp"><h2>In the clinic app</h2><p>${esc(t.app)}</p></div>
+        <div class="sp"><h2>In the wallet app</h2><p>${esc(t.app)}</p></div>
         <div class="sp"><h2>How you use AI here</h2><p>${esc(st.ai)}</p></div></section>` : ''}
       <section class="block"><h2><small>Why this stop</small>Why it matters now</h2><div class="prose">${st.why}</div></section>
       <section class="block"><h2><small>The lessons · ${labsDone} of ${st.lessons.length} labs done</small>${st.lessons.length} lessons in ${parts.length} parts</h2>
@@ -230,7 +230,7 @@
         <div class="meta"><span class="pill solid">Lesson ${i}.${k + 1}</span><span class="pill">${k + 1} of ${st.lessons.length} at this stop</span></div>
         <h1>${esc(l.title)}</h1>${l.q ? `<p class="lede q">${esc(l.q)}</p>` : ''}</header>
       <article class="lesson" id="l-${l.id}">${lessonBody(st, l)}
-        ${l.app ? `<aside class="incase"><h2>In the clinic app</h2><p>${esc(l.app)}</p><a href="#map" data-goto="s-product">See the whole product →</a></aside>` : ''}
+        ${l.app ? `<aside class="incase"><h2>In the wallet app</h2><p>${esc(l.app)}</p><a href="#map" data-goto="s-product">See the whole product →</a></aside>` : ''}
         ${renderLab(st, l)}</article>
       ${tutorHtml()}
       <nav class="pager lp">${prev ? `<a href="#${st.id}/${prev.id}"><small>← Previous</small><b>${esc(prev.title)}</b></a>` : `<a href="#${st.id}"><small>← Back to</small><b>Stop ${i} · ${esc(st.title)}</b></a>`}

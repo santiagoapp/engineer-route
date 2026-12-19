@@ -533,7 +533,7 @@
   D.branchFlow = el => {
     const ST = [
       ['main is always releasable', 'Every commit on main has passed the pipeline and could go to production right now. Everything else in this lesson exists to keep that true.'],
-      ['Branch off for one small change', '<code>git switch -c feat/sms-reminders</code>. A branch is a private copy of the history. One branch per task, and when agents work in parallel, one branch (or worktree) per agent.'],
+      ['Branch off for one small change', '<code>git switch -c feat/payment-links</code>. A branch is a private copy of the history. One branch per task, and when agents work in parallel, one branch (or worktree) per agent.'],
       ['Commit in small steps', 'You or the agent commit as each piece works. Small commits are easy to review and easy to undo.'],
       ['Push and open a pull request', 'The pull request is the proposal: "merge this into main". Opening it starts two things automatically: the pipeline, and a preview environment with its own URL.'],
       ['Meanwhile, main moves', 'A teammate merged something. The longer your branch lives, the further it drifts and the worse the eventual conflict. Pull main into your branch daily.'],
@@ -549,7 +549,7 @@
     function draw() { let o = `<text x="14" y="64">main</text><line class="edge" x1="70" y1="60" x2="${i >= 7 ? 700 : i >= 4 ? 470 : 240}" y2="60"/>`;
       o += dot(100, 60, 'a1', false) + dot(200, 60, 'a2', i === 0);
       if (i >= 4) o += dot(430, 60, 'teammate', i === 4);
-      if (i >= 1) { o += `<text x="14" y="154">feat/sms</text><path class="edge${i === 1 ? ' on' : ''}" d="M200 71 C 200 150, 240 150, 280 150"/><line class="edge" x1="280" y1="150" x2="${i >= 5 ? 560 : i >= 2 ? 390 : 290}" y2="150"/>`; }
+      if (i >= 1) { o += `<text x="14" y="154">feat/links</text><path class="edge${i === 1 ? ' on' : ''}" d="M200 71 C 200 150, 240 150, 280 150"/><line class="edge" x1="280" y1="150" x2="${i >= 5 ? 560 : i >= 2 ? 390 : 290}" y2="150"/>`; }
       if (i >= 2) o += dot(300, 150, 'tests', i === 2) + dot(380, 150, 'code', i === 2);
       if (i >= 3 && i < 7) o += `<rect class="box${i === 3 || i === 6 ? ' on' : ''}" x="596" y="118" width="134" height="64" rx="8"/><text text-anchor="middle" x="663" y="138">Pull request</text><text class="sub" text-anchor="middle" x="663" y="154">pipeline: ${i >= 6 ? 'passed ✓' : i === 5 ? 're-running' : 'running'}</text><text class="sub" text-anchor="middle" x="663" y="170">${i >= 6 ? 'approved ✓' : 'preview-142.app'}</text>`;
       if (i >= 5) o += `<path class="edge${i === 5 ? ' on' : ''}" d="M430 71 C 430 130, 470 150, 500 150"/>` + dot(520, 150, 'merge main', i === 5);

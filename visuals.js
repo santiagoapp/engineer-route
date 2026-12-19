@@ -54,20 +54,20 @@
   });
 
   add('building/concurrency', 'vRace', {
-    w: 760, h: 240, label: 'Two requests check the same clinic slot before either books it, and both succeed',
-    frames: [{ x: 8, y: 8, w: 744, h: 84, label: 'patient A' }, { x: 8, y: 148, w: 744, h: 84, label: 'patient B' }],
-    nodes: [n('a1', 30, 36, 'Read the slot', 'sees: free', 130), n('a2', 250, 36, 'Check: free?', 'passes', 130), n('a3', 470, 36, 'Insert booking', 'patient A, 9:00', 140),
-      n('b1', 140, 176, 'Read the slot', 'sees: free', 130), n('b2', 360, 176, 'Check: free?', 'passes', 130), n('b3', 580, 176, 'Insert booking', 'patient B, 9:00', 140),
-      { id: 'db', x: 255, y: 102, w: 250, h: 36, label: 'Dr Lee, 9:00, in the database' }],
+    w: 760, h: 240, label: 'Two cash-out requests read the same balance before either writes, and both are paid',
+    frames: [{ x: 8, y: 8, w: 744, h: 84, label: 'cash-out A, $80' }, { x: 8, y: 148, w: 744, h: 84, label: 'cash-out B, $80' }],
+    nodes: [n('a1', 30, 36, 'Read balance', 'sees $100', 130), n('a2', 250, 36, 'Check: 100 ≥ 80', 'passes', 130), n('a3', 470, 36, 'Pay out $80', 'writes $20', 140),
+      n('b1', 140, 176, 'Read balance', 'sees $100', 130), n('b2', 360, 176, 'Check: 100 ≥ 80', 'passes', 130), n('b3', 580, 176, 'Pay out $80', 'writes $20', 140),
+      { id: 'db', x: 255, y: 102, w: 250, h: 36, label: 'one balance in the ledger' }],
     edges: [e('a1', 'a2'), e('a2', 'a3'), e('b1', 'b2'), e('b2', 'b3')],
     steps: [
-      s('One slot left, two patients', 'The code looks right: read the slot, check that it is free, insert the booking. Run by one person at a time, it is right.', ['db'], [], '9:00 bookings = 0'),
-      s('A reads', 'Patient A taps Book. The request reads the slot and sees it is free.', ['a1'], [], 'A reads: free'),
-      s('B reads before A writes', 'Patient B taps a few milliseconds later. A has not written yet, so B also sees a free slot. Nothing is wrong yet, and nothing will raise an error.', ['b1'], [], 'B reads: free'),
-      s('Both checks pass', 'Each request holds its own copy of the answer "free". Both conclude the slot can be booked.', ['a2', 'b2'], ['a1-a2', 'b1-b2'], 'A: ok to book. B: ok to book.'),
-      s('Both write', 'Two patients, one slot. This is a race condition: the result depends on timing, so it passes every test you run by hand and fails on a busy Monday morning.', ['a3', 'b3'], ['a2-a3', 'b2-b3'], '9:00 bookings = 2  ← double booked'),
-      s('The fix: let the database refuse the second one', 'A unique constraint on doctor and start time, then simply insert and handle the refusal. The database does the check and the write as one step, so the second insert fails and patient B is offered the next slot.', ['db'], [], 'A: inserted. B: refused → "that slot has just gone".'),
-      s('With an agent', 'Read-check-write is what agents produce by default, because it is the most common pattern in their training data. On anything that touches money, stock, seats or slots, ask: "what happens if two of these run at the same time?" Then prove it with a test that fires twenty requests at once.', ['db'])
+      s('$100 in the account, two cash-outs of $80', 'The code looks right: read the balance, check it covers the amount, pay out and write the new balance. Run one request at a time, it is right.', ['db'], [], 'balance = $100, paid out = $0'),
+      s('A reads', 'The user taps Cash out. Request A reads the balance and sees $100.', ['a1'], [], 'A reads $100'),
+      s('B reads before A writes', 'A second request arrives a few milliseconds later: a double tap, a retry, or an attacker with a script. A has not written yet, so B also sees $100. Nothing will raise an error.', ['b1'], [], 'B reads $100'),
+      s('Both checks pass', 'Each request holds its own copy of the number 100. Both conclude that $80 is covered.', ['a2', 'b2'], ['a1-a2', 'b1-b2'], 'A: ok to pay. B: ok to pay.'),
+      s('Both pay out', '$160 has left an account that held $100. This is a race condition, and in a payments product it is called a double spend. It passes every test you run by hand, and people look for it on purpose.', ['a3', 'b3'], ['a2-a3', 'b2-b3'], 'balance = $20, paid out = $160  ← double spend'),
+      s('The fix: make check and write one step', '<code>UPDATE accounts SET balance = balance - 80 WHERE id = ? AND balance &gt;= 80</code>, then look at how many rows changed. The database checks and writes together, so the second request changes nothing and is refused. A rule that no balance may go below zero is the backstop.', ['db'], [], 'A: 1 row changed → paid. B: 0 rows → "insufficient balance".'),
+      s('With an agent', 'Read-check-write is what agents produce by default, because it is the most common pattern in their training data. On anything that touches money, ask: "what happens if two of these run at the same time?" Then prove it with a test that fires twenty requests at once.', ['db'])
     ]
   });
 
@@ -304,51 +304,51 @@
 
   // ---- one feature, idea to evidence ----------------------------------------
   const J = [
-    ['Problem', 'Sparring partner', 'Sit with three receptionists for a morning. Count: 14 of every 100 booked patients do not turn up, and reminder calls take one person two hours a day.',
+    ['Problem', 'Sparring partner', 'Interview five freelancers who work for clients abroad. Count: an international transfer takes three to five days to arrive, and about 6% disappears between fees and the exchange rate.',
       'Rehearses the interview with you beforehand, then sorts your raw notes into themes with the quotes that support each.',
-      'Here are my notes from three clinic visits. Group them into problems. For each, quote the lines that support it and say how many of the three clinics mentioned it. Do not add anything that is not in the notes.',
-      'Problem 1 (3 of 3): reminder calls eat the morning\n  "I start at eight and I\'m still phoning at ten."\nProblem 2 (2 of 3): patients forget, they don\'t refuse\n  "They always say sorry, I thought it was Thursday."',
+      'Here are my notes from five interviews with freelancers. Group them into problems. For each, quote the lines that support it and say how many of the five mentioned it. Do not add anything that is not in the notes.',
+      'Problem 1 (5 of 5): the money arrives days late\n  "I invoice on the 1st and can pay rent on the 6th, if I\'m lucky."\nProblem 2 (4 of 5): they cannot predict what will arrive\n  "The bank shows one rate and I get another."',
       'Every quote is really in your notes. Models smooth over gaps by inventing plausible lines.'],
-    ['Define', 'Adversary', 'Write half a page: who it is for, the one number that should move (no-shows, from 14% to under 9%), and what you will not build (no rescheduling, no app).',
+    ['Define', 'Adversary', 'Write half a page: who it is for, the one number that should move (time from "client pays" to "money usable", from four days to under ten minutes), and what you will not build (no cards, no other currencies, no trading).',
       'Attacks the draft: what is ambiguous, which case is missing, how could this ship and still fail?',
-      'Here is my one-page spec. Act as a sceptical senior engineer. List what is ambiguous, what case is missing, and the three most likely reasons this ships and no-shows do not fall.',
-      '1. "Reminder" is undefined: how long before? One or two?\n2. No consent: can you text patients at all in your country?\n3. Missing case: the patient cancels by replying. Who sees it?',
-      'It found the consent question. You answer it by reading the actual rule, not by asking the model.'],
-    ['Design', 'Sparring partner', 'Choose the simplest design that works: a scheduled job, a messages table, one SMS provider. Write the decision down in ten lines.',
+      'Here is my one-page spec for payment links paid in a dollar stablecoin. Act as a sceptical senior engineer. List what is ambiguous, what case is missing, and the three most likely reasons this ships and freelancers are not paid faster.',
+      '1. "Paid" is undefined: seen on the chain, or final? After how many confirmations?\n2. Missing case: the client sends the wrong token, or uses the wrong network.\n3. Are you licensed to hold customers\' money in each country you serve?',
+      'It found the licensing question. You answer it with a lawyer and the regulator\'s own text, not by asking the model.'],
+    ['Design', 'Sparring partner', 'Choose the simplest design that works: one pay-to address per invoice, a watcher that reads transfer events from the chain, a ledger credited once a transfer is final. Write the decision down in ten lines.',
       'Proposes two or three designs with the cost of each, then argues against the one you pick.',
-      'Constraints: one developer, 40 clinics, about 3,000 messages a day, existing Postgres. Give me two designs for sending reminders 24 hours ahead. For each: moving parts, what fails, monthly cost. Then recommend one.',
-      'A. Hourly job + messages table. 1 moving part. Fails: job dies silently.\nB. Queue + workers. 3 moving parts. Fails: more to operate.\nRecommend A at this volume. Revisit above ~100k a day.',
+      'Constraints: one developer, about 2,000 invoices a month, existing Postgres, one low-fee chain. Give me two designs for detecting that an invoice was paid. For each: moving parts, what fails, monthly cost. Then recommend one.',
+      'A. Our own watcher polls a node for transfers to our addresses. 1 moving part.\n   Fails: it dies and misses blocks, so it must resume from the last block processed.\nB. A third-party webhook service. Nothing to run.\n   Fails: their outage is yours; you still need a nightly check.\nRecommend A, plus a nightly comparison of ledger and chain.',
       'You can explain why A, and you wrote down what would make you switch to B.'],
-    ['Plan', 'Builder', 'Cut the work into slices a user could see. Slice one: a reminder goes out for tomorrow\'s appointments at one clinic. Edit the agent\'s plan before it writes anything.',
+    ['Plan', 'Builder', 'Cut the work into slices a user could see. Slice one: on a test network, an invoice shows "paid" after a payment arrives. Edit the agent\'s plan before it writes anything.',
       'Reads the codebase and proposes files to touch, tests to add and questions about anything unclear.',
-      'Read the appointments module. Plan slice 1 only: send one SMS 24h before each appointment for clinic 7. List files you will change, tests you will write, and anything unclear. Do not write code yet.',
-      'Files: jobs/reminders.py (new), models/message.py (new), 1 migration\nTests: sends once · skips cancelled · never sends twice\nUnclear: appointments have no timezone column. Assume clinic timezone?',
-      'The plan is small enough to review in one sitting. You caught the timezone question before it became a bug.'],
-    ['Build', 'Builder', 'Approve the tests as the definition of done. Stay available for questions. Run the result yourself with real-looking data.',
+      'Read the invoices module. Plan slice 1 only: detect a stablecoin transfer to an invoice\'s address on the test network and mark the invoice paid after 12 confirmations. List files you will change, tests you will write, and anything unclear. Do not write code yet.',
+      'Files: watcher/transfers.py (new), models/deposit.py (new), 1 migration\nTests: credits once · ignores other tokens · waits for confirmations · survives a restart\nUnclear: the token has 6 decimal places. Store amounts as whole units, not decimals?',
+      'The plan is small enough to review in one sitting. You caught the decimals question before it became a rounding bug.'],
+    ['Build', 'Builder', 'Approve the tests as the definition of done. Stay available for questions. Then pay a test invoice yourself.',
       'Writes the tests, shows them failing, implements until they pass, commits in small steps.',
-      'Write the three tests from the plan first and show me that they fail. Then implement until they pass. Do not modify the tests after I approve them. Use the fake SMS client in tests.',
-      'tests/test_reminders.py ... 3 failed (expected: not implemented)\n— approved —\njobs/reminders.py written\ntests/test_reminders.py ... 3 passed\n4 commits',
-      'You ran it by hand for one fake clinic and saw exactly one message per appointment.'],
-    ['Review', 'Adversary', 'Read the diff by risk. Phone numbers are personal data and every SMS costs money, so those lines get read one by one. The rest gets a skim.',
+      'Write the four tests from the plan first and show me that they fail. Then implement until they pass. Do not modify the tests after I approve them. Use the local test chain. You have no access to real keys and must not ask for any.',
+      'tests/test_watcher.py ... 4 failed (expected: not implemented)\n— approved —\nwatcher/transfers.py written\ntests/test_watcher.py ... 4 passed\n5 commits',
+      'You paid one invoice on the test network and saw exactly one credit in the ledger.'],
+    ['Review', 'Adversary', 'Read the diff by risk. Every line that credits money is read one by one. The rest gets a skim.',
       'A second model reviews the diff cold and hunts for what the first one missed.',
-      'Review this diff as someone who has not seen the task. Focus on: sending twice, sending to the wrong person, leaking phone numbers into logs, and cost if the job is re-run. Quote the line for each finding.',
-      'HIGH  reminders.py:41 logs the full phone number\nHIGH  no unique constraint on (appointment_id, kind): a re-run sends twice\nLOW   provider timeout not set',
-      'Two real findings. You fixed both and added a test for the double send.'],
-    ['Ship', 'Builder', 'Release to one clinic behind a switch. Decide beforehand what would make you turn it off. Practise turning it off.',
+      'Review this diff as someone who has not seen the task. Focus on: crediting twice, crediting the wrong invoice, trusting a transfer before it is final, and keys or personal data in logs. Quote the line for each finding.',
+      'HIGH  no unique key on (transaction hash, log index): re-reading a block credits twice\nHIGH  watcher.py:58 accepts any token named "USDC". Check the contract address, not the name\nLOW   no timeout on calls to the node',
+      'Two real findings. The second would have let anyone mint a worthless token and be credited real dollars. You fixed both and added a test for each.'],
+    ['Ship', 'Builder', 'Release to twenty freelancers behind a switch, with a $500 cap per invoice. Decide beforehand what would make you turn it off. Practise turning it off.',
       'Writes the feature flag, the alert, and a one-page runbook for when it goes wrong.',
-      'Add a per-clinic flag for reminders, default off. Add an alert if more than 5% of sends fail in an hour. Write a short runbook: how to pause sending, how to see what was sent, how to resend safely.',
-      'flag: clinics.reminders_enabled (default false)\nalert: sms_failure_rate > 5% for 1h\nRUNBOOK.md: pause · inspect · resend (uses idempotency key)',
-      'You flipped the flag off and on in staging and watched sending stop and resume.'],
-    ['Measure', 'Coach', 'After three weeks, compare no-shows at the pilot clinic with the three weeks before and with a clinic that did not get the feature. Decide: keep, change or remove.',
+      'Add a per-user flag for payment links, default off, and a per-invoice cap. Add an alert if the watcher falls more than 20 blocks behind. Write a short runbook: how to pause crediting, how to see what was credited, how to re-read a range of blocks safely.',
+      'flag: users.payment_links_enabled (default false), cap: $500\nalert: watcher_lag_blocks > 20 for 5 min\nRUNBOOK.md: pause · inspect · re-read (safe: unique key on each transfer)',
+      'You paused and resumed crediting in staging and watched deposits wait, then arrive once.'],
+    ['Measure', 'Coach', 'After three weeks, compare time to money for invoices paid by link with those paid by bank transfer. Decide: keep, change or remove.',
       'Writes the query, charts it, and tells you what the comparison cannot prove.',
-      'Here is the no-show data for clinic 7 (with reminders) and clinic 9 (without), six weeks each. Compute the rates. What can I conclude, and what else could explain the difference?',
-      'Clinic 7: 14.2% → 8.9%      Clinic 9: 13.8% → 13.1%\nLikely real. Caveats: one clinic, school holiday in week 5,\nand 6% of patients have no mobile number on file.',
-      'You report the result with its caveats, and you roll out to five more clinics before claiming it.']
+      'Here are three weeks of invoices: paid by link, and paid by bank transfer. Compute the median time from "client pays" to "money usable" for each. What can I conclude, and what else could explain the difference?',
+      'By link:  median 6 minutes   (84 invoices)\nBy bank:  median 4.1 days    (212 invoices)\nReal for those who used it. Caveats: clients chose how to pay, so the groups differ,\nand 31% of clients who were sent a link paid by bank anyway.',
+      'You report the result with its caveats. The next problem is now visible: getting clients to pay this way is the real limit, and that starts the loop again.']
   ];
   D.journey = el => {
     let i = 0, timer = null;
     el.classList.add('journey');
-    el.innerHTML = `<div class="hd">One feature, start to finish</div><p class="goal">A clinic booking product loses money to missed appointments. Follow one feature, SMS reminders, from a complaint to a measured result. At each step: what you do, what the AI does, the prompt, what came back, and what you check.</p>
+    el.innerHTML = `<div class="hd">One feature, start to finish</div><p class="goal">Freelancers paid from abroad wait days for their money. Follow one feature of the wallet app, payment links, from a complaint to a measured result. At each step: what you do, what the AI does, the prompt, what came back, and what you check.</p>
       <ol class="jtrack">${J.map((j, k) => `<li><button data-k="${k}"><i>${k + 1}</i><span>${j[0]}</span></button></li>`).join('')}</ol>
       <div class="jpanel" aria-live="polite"></div>
       <div class="ctl"><button class="btn" data-a="prev">Back</button><button class="btn primary" data-a="next">Next step</button><button class="btn" data-a="play">Play</button><output></output></div>`;

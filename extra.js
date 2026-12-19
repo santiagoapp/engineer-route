@@ -146,16 +146,16 @@ My cases: [paste your list, minus the two you are keeping back].
   put('quality', 'delivery', { id: 'branches', title: 'Feature branches and pull requests', demo: 'branchFlow', body: `
     <p>A team, or one person with three agents, is many hands changing the same code at once. The branch workflow is what stops them from breaking each other, and it rests on a single promise: <strong>main is always releasable</strong>.</p>
     <p>Step through the diagram, then note the four rules that make it work:</p>
-    <ul><li><strong>One branch per small change.</strong> Named for what it does (<code>feat/sms-reminders</code>, <code>fix/sydney-week</code>). When you run agents in parallel, each gets its own branch or worktree so they cannot overwrite one another.</li>
+    <ul><li><strong>One branch per small change.</strong> Named for what it does (<code>feat/payment-links</code>, <code>fix/sydney-week</code>). When you run agents in parallel, each gets its own branch or worktree so they cannot overwrite one another.</li>
     <li><strong>Short-lived.</strong> Hours to two days. A branch that lives for two weeks ends in a merge nobody can review. This approach is called trunk-based development, and the long-running delivery research (DORA) associates it with teams that ship both faster and more reliably.</li>
     <li><strong>Merged only through a pull request.</strong> The pull request is where the pipeline, the preview environment, the cold AI review and the human review all attach. Branch protection on main enforces it: no direct pushes, required checks, required approval.</li>
     <li><strong>Unfinished work hides behind a flag,</strong> merged but switched off, instead of waiting on a branch.</li></ul>
     <div class="worked"><h4>A pull request description worth reading</h4><ol>
-    <li><span>What</span>Send one SMS reminder 24 hours before each appointment, for clinics with the flag on.</li>
-    <li><span>Why</span>No-shows are 14%. Spec: docs/specs/reminders.md.</li>
-    <li><span>How tested</span>Three new tests (sends once, skips cancelled, never twice). Ran by hand against clinic 7 in the preview.</li>
-    <li><span>Risk</span>Touches phone numbers (personal data) and costs money per message. Please read jobs/reminders.py line by line.</li>
-    <li><span>Not done</span>Timezones other than the clinic's own. Tracked in #218.</li></ol></div>` });
+    <li><span>What</span>Mark an invoice paid when a stablecoin transfer to its address is final, for users with the flag on.</li>
+    <li><span>Why</span>Bank transfers take four days to arrive. Spec: docs/specs/payment-links.md.</li>
+    <li><span>How tested</span>Four new tests (credits once, ignores other tokens, waits for confirmations, survives a restart). Paid one invoice by hand on the test network in the preview.</li>
+    <li><span>Risk</span>Credits money to the ledger. Please read watcher/transfers.py line by line.</li>
+    <li><span>Not done</span>Payments sent on the wrong network. Tracked in #218.</li></ol></div>` });
   lab('quality/branches', 'build', 'Protect main, then try to break the rule',
     ['On a repository of your own, turn on branch protection for main: require a pull request and a passing check.', 'Ask the agent to make a small change on a branch and open a pull request with the description format above.', 'Try to push directly to main and confirm it is refused.'],
     `Create a branch named for this change: [one-line change]. Make the change with a test. Open a pull request whose description has these sections: What, Why, How tested, Risk, Not done. Keep the diff under 100 lines. Do not merge it.`,
